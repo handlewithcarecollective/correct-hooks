@@ -43,30 +43,6 @@ public final class CorrectHooks {
           Arrays.asList(
               "GET", "HEAD", "POST", "PUT", "DELETE", "CONNECT", "OPTIONS", "TRACE", "PATCH"));
 
-  private static final class SignatureMessageComponents {
-    final UUID webhookId;
-    final UUID keyId;
-    final long signedAt;
-    final UUID targetId;
-    final String method;
-    final byte[] requestBody;
-
-    SignatureMessageComponents(
-        UUID webhookId,
-        UUID keyId,
-        long signedAt,
-        UUID targetId,
-        String method,
-        byte[] requestBody) {
-      this.webhookId = webhookId;
-      this.keyId = keyId;
-      this.signedAt = signedAt;
-      this.targetId = targetId;
-      this.method = method;
-      this.requestBody = requestBody;
-    }
-  }
-
   /** Generate a new {@link SecretSigningKey}. */
   public static SecretSigningKey generateSecretSigningKey() {
     UUID keyId = UUID.randomUUID();

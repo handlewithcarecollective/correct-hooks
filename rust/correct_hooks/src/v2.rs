@@ -141,6 +141,7 @@ pub enum VerifyError {
   /// If you get this error, likely either the `public_verifying_key_set_url` the [`Verifier`] was created with is incorrect,
   /// or the webhook producer's endpoint is unavailable.
   PublicVerifyingKeyRetrievalFailed,
+  /// The request's signature is invalid
   InvalidSignature,
   /// The public verifying key set retrieved from `public_verifying_key_set_url` could not be parsed and likely
   /// needs to be updated by the webhook producer.
