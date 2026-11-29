@@ -205,15 +205,20 @@ final class V2 {
       byte[] body = CorrectHooks.decodeBase64(request.body);
       response =
           ok(
-              verifier.verifyWithTime(
-                  new VerifyArgs(
-                      UUID.fromString(request.targetId),
-                      request.method,
-                      request.correctHooksSignature,
-                      body),
-                  request.now));
-    } catch (VerifyException e) {
-      response = fail(verifyErrorName(e));
+              verifier
+                  .verifyWithTime(
+                      new VerifyArgs(
+                          UUID.fromString(request.targetId),
+                          request.method,
+                          request.correctHooksSignature,
+                          body),
+                      request.now)
+                  .join());
+    } catch (java.util.concurrent.CompletionException e) {
+      if (!(e.getCause() instanceof VerifyException)) {
+        throw e;
+      }
+      response = fail(verifyErrorName((VerifyException) e.getCause()));
     }
     respondJson(exchange, response);
   }

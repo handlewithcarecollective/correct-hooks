@@ -1,11 +1,11 @@
 package dev.correcthooks.v2;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import java.io.IOException;
 import java.net.URL;
 import java.util.ArrayList;
 import java.util.UUID;
-import java.util.concurrent.locks.ReentrantLock;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 
 /**
  * Verifier for signed webhook requests
@@ -35,7 +35,8 @@ public final class Verifier {
   private final long signatureTtlSeconds;
   private final long publicVerifyingKeySetTtlSeconds;
   private volatile PublicVerifyingKeySetData publicVerifyingKeySet;
-  private final ReentrantLock publicVerifyingKeySetRefreshLock;
+  private final Object refreshLock = new Object();
+  private CompletableFuture<Void> refreshInFlight; // guarded by refreshLock
 
   /** Create a new {@link Verifier}. */
   public Verifier(VerifierConfig config) {
@@ -51,7 +52,6 @@ public final class Verifier {
     this.publicVerifyingKeySet =
         new PublicVerifyingKeySetData(
             new PublicVerifyingKeySet(new ArrayList<PublicJwk>()), 0, UUID.randomUUID());
-    this.publicVerifyingKeySetRefreshLock = new ReentrantLock();
   }
 
   /**
@@ -60,10 +60,14 @@ public final class Verifier {
    * <p>This function confirms that the provided request signature is valid, that the signature has
    * not expired, and that the request was sent to the intended endpoint.
    *
-   * @throws VerifyException Any thrown error indicates that the signature could not be verified and
-   *     the request should be rejected with a 4xx error.
+   * <p>Retrieving the public verifying key set does not block the calling thread.
+   *
+   * @return A future that completes with the verified data. If the signature could not be verified
+   *     the future completes exceptionally with a {@link VerifyException} (wrapped in a {@link
+   *     java.util.concurrent.CompletionException} when observed through {@code join} or dependent
+   *     stages), and the request should be rejected with a 4xx error.
    */
-  public VerifiedData verify(VerifyArgs args) throws VerifyException {
+  public CompletableFuture<VerifiedData> verify(VerifyArgs args) {
     long now = CorrectHooks.secondsSinceUnixEpoch();
     return verifyWithTime(args, now);
   }
@@ -75,55 +79,110 @@ public final class Verifier {
    * @param args The request data to verify.
    * @param now The current time in seconds since Unix epoch.
    */
-  public VerifiedData verifyWithTime(VerifyArgs args, long now) throws VerifyException {
-    PublicVerifyingKeySetData currentKeySet = currentKeySet();
-    if (now > currentKeySet.refreshedAt + publicVerifyingKeySetTtlSeconds) {
+  public CompletableFuture<VerifiedData> verifyWithTime(VerifyArgs args, long now) {
+    PublicVerifyingKeySetData initialKeySet = currentKeySet();
+    CompletableFuture<Void> maybeRefreshed;
+    if (now > initialKeySet.refreshedAt + publicVerifyingKeySetTtlSeconds) {
+      // A failed refresh is not fatal. The existing key set may still verify the request.
+      maybeRefreshed = refreshJwks(initialKeySet.refreshId).handle((ignored, error) -> (Void) null);
+    } else {
+      maybeRefreshed = CompletableFuture.completedFuture(null);
+    }
+
+    return maybeRefreshed.thenCompose(ignored -> {
+      PublicVerifyingKeySetData keySet = currentKeySet();
       try {
-        refreshJwks(currentKeySet.refreshId);
+        return CompletableFuture.completedFuture(
+            CorrectHooks.verifyWithTime(args, signatureTtlSeconds, keySet.keySet, now));
       } catch (VerifyException e) {
-        // A failed refresh is not fatal. The existing key set may still verify the request.
+        if (e.getKind() != VerifyException.Kind.PUBLIC_VERIFYING_KEY_NOT_FOUND) {
+          return failedFuture(e);
+        }
       }
-    }
 
-    currentKeySet = currentKeySet();
-    try {
-      return CorrectHooks.verifyWithTime(args, signatureTtlSeconds, currentKeySet.keySet, now);
-    } catch (VerifyException e) {
-      if (e.getKind() != VerifyException.Kind.PUBLIC_VERIFYING_KEY_NOT_FOUND) {
-        throw e;
-      }
-    }
-
-    try {
-      refreshJwks(currentKeySet.refreshId);
-    } catch (VerifyException e) {
-      throw new VerifyException(VerifyException.Kind.PUBLIC_VERIFYING_KEY_RETRIEVAL_FAILED, e);
-    }
-    currentKeySet = currentKeySet();
-    return CorrectHooks.verifyWithTime(args, signatureTtlSeconds, currentKeySet.keySet, now);
+      return refreshJwks(keySet.refreshId)
+          .handle((v, error) -> {
+            if (error != null) {
+              throw new CompletionException(
+                  new VerifyException(
+                      VerifyException.Kind.PUBLIC_VERIFYING_KEY_RETRIEVAL_FAILED, unwrap(error)));
+            }
+            try {
+              return CorrectHooks.verifyWithTime(
+                  args, signatureTtlSeconds, currentKeySet().keySet, now);
+            } catch (VerifyException e) {
+              throw new CompletionException(e);
+            }
+          });
+    });
   }
 
-  private void refreshJwks(UUID oldRefreshId) throws VerifyException {
-    publicVerifyingKeySetRefreshLock.lock();
-    try {
+  /**
+   * Refreshes the key set unless it has already been refreshed since {@code oldRefreshId} was
+   * current. Concurrent callers share a single in flight request.
+   */
+  private CompletableFuture<Void> refreshJwks(UUID oldRefreshId) {
+    CompletableFuture<Void> result;
+    synchronized (refreshLock) {
       if (!currentKeySet().refreshId.equals(oldRefreshId)) {
-        return;
+        return CompletableFuture.completedFuture(null);
       }
-
-      PublicVerifyingKeySet keySet;
-      try {
-        JsonNode keySetJson = KeySetFetcher.fetch(publicVerifyingKeySetUrl, HTTP_TIMEOUT_MILLIS);
-        keySet = CorrectHooks.parsePublicVerifyingKeySet(keySetJson);
-      } catch (IOException | ClassCastException | IllegalArgumentException e) {
-        throw new VerifyException(VerifyException.Kind.PUBLIC_VERIFYING_KEY_RETRIEVAL_FAILED, e);
+      if (refreshInFlight != null) {
+        return refreshInFlight;
       }
-
-      long newRefreshTime = CorrectHooks.secondsSinceUnixEpoch();
-      publicVerifyingKeySet =
-          new PublicVerifyingKeySetData(keySet, newRefreshTime, UUID.randomUUID());
-    } finally {
-      publicVerifyingKeySetRefreshLock.unlock();
+      result = new CompletableFuture<>();
+      refreshInFlight = result;
     }
+
+    CompletableFuture<JsonNode> fetched;
+    try {
+      fetched = KeySetFetcher.fetch(publicVerifyingKeySetUrl, HTTP_TIMEOUT_MILLIS);
+    } catch (RuntimeException e) {
+      fetched = failedFuture(e);
+    }
+
+    fetched.whenComplete((keySetJson, error) -> {
+      Throwable failure = null;
+      if (error != null) {
+        failure = unwrap(error);
+      } else {
+        try {
+          PublicVerifyingKeySet keySet = CorrectHooks.parsePublicVerifyingKeySet(keySetJson);
+          long newRefreshTime = CorrectHooks.secondsSinceUnixEpoch();
+          publicVerifyingKeySet =
+              new PublicVerifyingKeySetData(keySet, newRefreshTime, UUID.randomUUID());
+        } catch (ClassCastException | IllegalArgumentException e) {
+          failure = e;
+        }
+      }
+
+      synchronized (refreshLock) {
+        refreshInFlight = null;
+      }
+      if (failure == null) {
+        result.complete(null);
+      } else if (failure instanceof VerifyException) {
+        result.completeExceptionally(failure);
+      } else {
+        result.completeExceptionally(
+            new VerifyException(
+                VerifyException.Kind.PUBLIC_VERIFYING_KEY_RETRIEVAL_FAILED, failure));
+      }
+    });
+    return result;
+  }
+
+  private static Throwable unwrap(Throwable error) {
+    while (error instanceof CompletionException && error.getCause() != null) {
+      error = error.getCause();
+    }
+    return error;
+  }
+
+  private static <T> CompletableFuture<T> failedFuture(Throwable error) {
+    CompletableFuture<T> future = new CompletableFuture<>();
+    future.completeExceptionally(error);
+    return future;
   }
 
   private PublicVerifyingKeySetData currentKeySet() {
