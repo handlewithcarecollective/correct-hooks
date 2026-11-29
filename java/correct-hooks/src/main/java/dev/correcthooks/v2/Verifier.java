@@ -137,36 +137,39 @@ public final class Verifier {
     CompletableFuture<JsonNode> fetched;
     try {
       fetched = KeySetFetcher.fetch(publicVerifyingKeySetUrl, HTTP_TIMEOUT_MILLIS);
-    } catch (RuntimeException e) {
+    } catch (Exception e) {
       fetched = failedFuture(e);
     }
 
     fetched.whenComplete((keySetJson, error) -> {
       Throwable failure = null;
-      if (error != null) {
-        failure = unwrap(error);
-      } else {
-        try {
-          PublicVerifyingKeySet keySet = CorrectHooks.parsePublicVerifyingKeySet(keySetJson);
-          long newRefreshTime = CorrectHooks.secondsSinceUnixEpoch();
-          publicVerifyingKeySet =
-              new PublicVerifyingKeySetData(keySet, newRefreshTime, UUID.randomUUID());
-        } catch (ClassCastException | IllegalArgumentException e) {
-          failure = e;
+      try {
+        if (error != null) {
+          failure = unwrap(error);
+        } else {
+          try {
+            PublicVerifyingKeySet keySet = CorrectHooks.parsePublicVerifyingKeySet(keySetJson);
+            long newRefreshTime = CorrectHooks.secondsSinceUnixEpoch();
+            publicVerifyingKeySet =
+                new PublicVerifyingKeySetData(keySet, newRefreshTime, UUID.randomUUID());
+          } catch (Exception e) {
+            failure = e;
+          }
         }
-      }
 
-      synchronized (refreshLock) {
-        refreshInFlight = null;
-      }
-      if (failure == null) {
-        result.complete(null);
-      } else if (failure instanceof VerifyException) {
-        result.completeExceptionally(failure);
-      } else {
-        result.completeExceptionally(
-            new VerifyException(
-                VerifyException.Kind.PUBLIC_VERIFYING_KEY_RETRIEVAL_FAILED, failure));
+        if (failure == null) {
+          result.complete(null);
+        } else if (failure instanceof VerifyException) {
+          result.completeExceptionally(failure);
+        } else {
+          result.completeExceptionally(
+              new VerifyException(
+                  VerifyException.Kind.PUBLIC_VERIFYING_KEY_RETRIEVAL_FAILED, failure));
+        }
+      } finally {
+        synchronized (refreshLock) {
+          refreshInFlight = null;
+        }
       }
     });
     return result;
