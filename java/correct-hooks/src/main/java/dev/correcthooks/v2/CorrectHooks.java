@@ -154,7 +154,7 @@ public final class CorrectHooks {
     SignatureHeaderComponents signatureComponents;
     try {
       signatureComponents = decodeSignatureHeader(signatureComponentsEncoded);
-    } catch (IllegalArgumentException e) {
+    } catch (Exception e) {
       throw new VerifyException(VerifyException.Kind.INVALID_SIGNATURE, e);
     }
 
@@ -287,7 +287,7 @@ public final class CorrectHooks {
    * @throws IllegalArgumentException if the header is malformed.
    */
   public static SignatureHeaderComponents decodeSignatureHeader(String encodedSignatureComponents) {
-    String[] components = encodedSignatureComponents.split("\\.", -1);
+    String[] components = encodedSignatureComponents.split("\\.");
     if (components.length != 4) {
       throw new IllegalArgumentException("Invalid component count");
     }
