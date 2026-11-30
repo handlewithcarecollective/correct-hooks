@@ -517,9 +517,7 @@ function encodeSignatureHeader(components: SignatureHeaderComponents): string {
   return `${SIGNATURE_VERSION},${webhookIdBase64}.${keyIdBase64}.${signedAtBase64}.${signatureBase64}`;
 }
 
-function decodeSignatureHeader(
-  encodedSignatureComponents: string,
-): SignatureHeaderComponents {
+function decodeSignatureHeader(encodedSignatureComponents: string): SignatureHeaderComponents {
   const components = encodedSignatureComponents.split(".");
   if (components.length != 4) {
     throw "Invalid component count";

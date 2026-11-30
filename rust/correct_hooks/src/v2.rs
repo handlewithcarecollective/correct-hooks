@@ -280,6 +280,7 @@ struct PublicVerifyingKeySetData {
   pub key_set: PublicVerifyingKeySet,
   pub refreshed_at: u64,
   pub refresh_id: Uuid,
+  pub refresh_error: Option<VerifyError>,
 }
 
 /// Verifier for signed webhook requests
@@ -308,6 +309,7 @@ impl Verifier {
         key_set: PublicVerifyingKeySet { keys: vec![] },
         refreshed_at: 0,
         refresh_id: Uuid::new_v4(),
+        refresh_error: None,
       },
     )));
     let public_verifying_key_set_refresh_lock = Arc::new(tokio::sync::Mutex::new(()));
@@ -381,15 +383,43 @@ impl Verifier {
     let _refresh_lock = self.public_verifying_key_set_refresh_lock.lock().await;
     let current_public_verifying_key_set = self.current_key_set();
     if current_public_verifying_key_set.refresh_id != old_refresh_id {
-      return Ok(());
+      if let Some(error) = current_public_verifying_key_set.refresh_error.clone() {
+        return Err(error);
+      } else {
+        return Ok(());
+      }
     }
 
+    let fetch_result = self.fetch_jwks().await;
+
+    let new_public_verifying_key_set = match fetch_result {
+      Ok(key_set) => PublicVerifyingKeySetData {
+        key_set,
+        refreshed_at: seconds_since_unix_epoch(),
+        refresh_id: Uuid::new_v4(),
+        refresh_error: None,
+      },
+      Err(error) => PublicVerifyingKeySetData {
+        key_set: current_public_verifying_key_set.key_set.clone(),
+        refreshed_at: current_public_verifying_key_set.refreshed_at,
+        refresh_id: Uuid::new_v4(),
+        refresh_error: Some(error),
+      },
+    };
+
+    *self.public_verifying_key_set.write().unwrap() = Arc::new(new_public_verifying_key_set);
+
+    Ok(())
+  }
+
+  async fn fetch_jwks(&self) -> Result<PublicVerifyingKeySet, VerifyError> {
     let response = self
       .http_client
       .get(self.public_verifying_key_set_url.clone())
       .send()
       .await
       .map_err(|_| VerifyError::PublicVerifyingKeyRetrievalFailed)?;
+
     if response.status() != StatusCode::OK {
       return Err(VerifyError::PublicVerifyingKeyRetrievalFailed);
     }
@@ -397,18 +427,11 @@ impl Verifier {
       .json::<serde_json::Value>()
       .await
       .map_err(|_| VerifyError::PublicVerifyingKeyRetrievalFailed)?;
+
     let key_set = parse_public_verifying_key_set(key_set_json)
       .map_err(|_| VerifyError::PublicVerifyingKeyRetrievalFailed)?;
 
-    let new_refresh_time = seconds_since_unix_epoch();
-    let new_public_verifying_key_set = Arc::new(PublicVerifyingKeySetData {
-      key_set,
-      refreshed_at: new_refresh_time,
-      refresh_id: Uuid::new_v4(),
-    });
-
-    *self.public_verifying_key_set.write().unwrap() = new_public_verifying_key_set;
-    Ok(())
+    Ok(key_set)
   }
 
   fn current_key_set(&self) -> Arc<PublicVerifyingKeySetData> {
