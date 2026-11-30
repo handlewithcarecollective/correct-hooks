@@ -65,10 +65,7 @@ interface SignatureMessageComponents {
   requestBody: Buffer;
 }
 
-/**
- * This interface is only public for internal testing purposes and will be made private in a future version of this library.
- */
-export interface SignatureHeaderComponents {
+interface SignatureHeaderComponents {
   webhookId: string;
   keyId: string;
   signedAt: number;
@@ -512,10 +509,7 @@ function splitVersionedHeader(header: string): Map<string, string> {
   return splitHeaders;
 }
 
-/**
- * This function is only public for internal testing purposes and will be made private in a future version of this library.
- */
-export function encodeSignatureHeader(components: SignatureHeaderComponents): string {
+function encodeSignatureHeader(components: SignatureHeaderComponents): string {
   const webhookIdBase64 = encodeBase64FromString(components.webhookId);
   const keyIdBase64 = encodeBase64FromString(components.keyId);
   const signedAtBase64 = encodeBase64FromString(components.signedAt.toString());
@@ -523,10 +517,7 @@ export function encodeSignatureHeader(components: SignatureHeaderComponents): st
   return `${SIGNATURE_VERSION},${webhookIdBase64}.${keyIdBase64}.${signedAtBase64}.${signatureBase64}`;
 }
 
-/**
- * This function is only public for internal testing purposes and will be made private in a future version of this library.
- */
-export function decodeSignatureHeader(
+function decodeSignatureHeader(
   encodedSignatureComponents: string,
 ): SignatureHeaderComponents {
   const components = encodedSignatureComponents.split(".");

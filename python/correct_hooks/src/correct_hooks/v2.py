@@ -81,7 +81,7 @@ class _SignatureMessageComponents(CamelCaseBaseModel):
   request_body: bytes
 
 
-class SignatureHeaderComponents(CamelCaseBaseModel):
+class _SignatureHeaderComponents(CamelCaseBaseModel):
   """This class is only public for internal testing purposes and will be made private in a future version of this library."""
 
   webhook_id: UUID4 = Field(strict=False)
@@ -263,8 +263,8 @@ def sign(args: SignArgs) -> str:
 
   signature = signing_key.sign(signature_message)
 
-  return encode_signature_header(
-    SignatureHeaderComponents(
+  return _encode_signature_header(
+    _SignatureHeaderComponents(
       webhook_id=args.webhook_id,
       key_id=key_id,
       signed_at=signed_at,
@@ -468,7 +468,7 @@ def verify_with_time(
     raise InvalidSignature()
 
   try:
-    signature_components = decode_signature_header(signature_components_encoded)
+    signature_components = _decode_signature_header(signature_components_encoded)
   except Exception as e:
     raise InvalidSignature() from e
 
@@ -536,8 +536,7 @@ def _split_versioned_header(header: str) -> dict[str, str]:
   return split_headers
 
 
-def encode_signature_header(components: SignatureHeaderComponents) -> str:
-  """This function is only public for internal testing purposes and will be made private in a future version of this library."""
+def _encode_signature_header(components: _SignatureHeaderComponents) -> str:
   webhook_id_base64 = _encode_base64_from_string(str(components.webhook_id))
   key_id_base64 = _encode_base64_from_string(str(components.key_id))
   signed_at_base64 = _encode_base64_from_string(str(components.signed_at))
@@ -545,10 +544,9 @@ def encode_signature_header(components: SignatureHeaderComponents) -> str:
   return f"{SIGNATURE_VERSION},{webhook_id_base64}.{key_id_base64}.{signed_at_base64}.{signature_base64}"
 
 
-def decode_signature_header(
+def _decode_signature_header(
   encoded_signature_components: str,
-) -> SignatureHeaderComponents:
-  """This function is only public for internal testing purposes and will be made private in a future version of this library."""
+) -> _SignatureHeaderComponents:
   components = list(encoded_signature_components.split("."))
   if len(components) != 4:
     raise ValueError("Invalid component count")
@@ -556,7 +554,7 @@ def decode_signature_header(
   key_id = uuid.UUID(_decode_base64_to_string(components[1]))
   signed_at = int(_decode_base64_to_string(components[2]))
   signature = decode_base64(components[3])
-  return SignatureHeaderComponents(
+  return _SignatureHeaderComponents(
     webhook_id=webhook_id,
     key_id=key_id,
     signed_at=signed_at,

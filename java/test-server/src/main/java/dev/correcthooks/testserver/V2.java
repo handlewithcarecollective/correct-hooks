@@ -74,7 +74,11 @@ final class V2 {
 
     route(server, "GET", "/health", exchange -> respond(exchange, 200));
     route(server, "POST", "/generate_secret_signing_key", V2::generateSecretSigningKeyEndpoint);
-    route(server, "POST", "/create_public_verifying_key_set", V2::createPublicVerifyingKeySetEndpoint);
+    route(
+        server,
+        "POST",
+        "/create_public_verifying_key_set",
+        V2::createPublicVerifyingKeySetEndpoint);
     route(server, "POST", "/sign", V2::signEndpoint);
     route(server, "POST", "/verify_with_time", V2::verifyWithTimeEndpoint);
     route(server, "POST", "/register_public_verifying_key_set/", V2::registerPublicVerifyingKeySet);

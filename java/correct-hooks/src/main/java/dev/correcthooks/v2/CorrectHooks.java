@@ -259,11 +259,7 @@ public final class CorrectHooks {
     return splitHeaders;
   }
 
-  /**
-   * This function is only public for internal testing purposes and will be made private in a future
-   * version of this library.
-   */
-  public static String encodeSignatureHeader(SignatureHeaderComponents components) {
+  private static String encodeSignatureHeader(SignatureHeaderComponents components) {
     String webhookIdBase64 = encodeBase64FromString(components.webhookId.toString());
     String keyIdBase64 = encodeBase64FromString(components.keyId.toString());
     String signedAtBase64 = encodeBase64FromString(Long.toString(components.signedAt));
@@ -280,13 +276,8 @@ public final class CorrectHooks {
         + signatureBase64;
   }
 
-  /**
-   * This function is only public for internal testing purposes and will be made private in a future
-   * version of this library.
-   *
-   * @throws IllegalArgumentException if the header is malformed.
-   */
-  public static SignatureHeaderComponents decodeSignatureHeader(String encodedSignatureComponents) {
+  private static SignatureHeaderComponents decodeSignatureHeader(
+      String encodedSignatureComponents) {
     String[] components = encodedSignatureComponents.split("\\.");
     if (components.length != 4) {
       throw new IllegalArgumentException("Invalid component count");
