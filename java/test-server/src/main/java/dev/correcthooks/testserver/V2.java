@@ -29,7 +29,6 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** Test server exposing the v2 library over http for the cross library tests. */
 final class V2 {
   private V2() {}
 
@@ -74,16 +73,8 @@ final class V2 {
     HttpServer server = Http.createServer(port);
 
     route(server, "GET", "/health", exchange -> respond(exchange, 200));
-    route(
-        server,
-        "POST",
-        "/generate_secret_signing_key",
-        exchange -> respondJson(exchange, CorrectHooks.generateSecretSigningKey()));
-    route(
-        server,
-        "POST",
-        "/create_public_verifying_key_set",
-        V2::createPublicVerifyingKeySetEndpoint);
+    route(server, "POST", "/generate_secret_signing_key", V2::generateSecretSigningKeyEndpoint);
+    route(server, "POST", "/create_public_verifying_key_set", V2::createPublicVerifyingKeySetEndpoint);
     route(server, "POST", "/sign", V2::signEndpoint);
     route(server, "POST", "/verify_with_time", V2::verifyWithTimeEndpoint);
     route(server, "POST", "/register_public_verifying_key_set/", V2::registerPublicVerifyingKeySet);
@@ -92,6 +83,10 @@ final class V2 {
     route(server, "POST", "/verify_with_time_with_verifier/", V2::verifyWithTimeWithVerifier);
 
     server.start();
+  }
+
+  private static void generateSecretSigningKeyEndpoint(HttpExchange exchange) throws Exception {
+    respondJson(exchange, CorrectHooks.generateSecretSigningKey());
   }
 
   private static void createPublicVerifyingKeySetEndpoint(HttpExchange exchange) throws Exception {

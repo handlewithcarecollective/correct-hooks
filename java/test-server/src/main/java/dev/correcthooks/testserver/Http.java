@@ -10,14 +10,12 @@ import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.util.concurrent.Executors;
 
-/** Small helpers over the JDK's built in http server shared by the v1 and v2 test servers. */
 final class Http {
   private Http() {}
 
   static final ObjectMapper MAPPER =
       new ObjectMapper().configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
 
-  /** The json envelope every endpoint that can fail with a library error responds with. */
   static final class ApiResponse<T> {
     public final T output;
     public final String error;
@@ -46,7 +44,6 @@ final class Http {
     return server;
   }
 
-  /** Registers a handler for an exact path or, when {@code path} ends in "/", a path prefix. */
   static void route(HttpServer server, String method, String path, Handler handler) {
     server.createContext(
         path,
@@ -66,7 +63,6 @@ final class Http {
         });
   }
 
-  /** The {id} segment of a path like /register_new_verifier/{id}. */
   static String pathId(HttpExchange exchange, String prefix) {
     return exchange.getRequestURI().getPath().substring(prefix.length());
   }
