@@ -6,10 +6,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.MapperFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.json.JsonMapper;
-import java.nio.ByteBuffer;
-import java.nio.CharBuffer;
-import java.nio.charset.CharacterCodingException;
-import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.util.ArrayList;
@@ -342,7 +338,6 @@ public final class CorrectHooks {
           .disable(MapperFeature.ALLOW_COERCION_OF_SCALARS)
           .build();
 
-
   /** Decodes and validates a {@link SecretSigningKey}. Throws if the key is invalid. */
   private static Ed25519PrivateKeyParameters decodeSigningKey(SecretSigningKey secretSigningKey) {
     byte[] secretKeyBytes = decodeBase64(secretSigningKey.d);
@@ -384,32 +379,11 @@ public final class CorrectHooks {
   }
 
   private static String encodeBase64FromString(String data) {
-    try {
-      ByteBuffer bytes =
-          StandardCharsets.UTF_8
-              .newEncoder()
-              .onMalformedInput(CodingErrorAction.REPORT)
-              .onUnmappableCharacter(CodingErrorAction.REPORT)
-              .encode(CharBuffer.wrap(data));
-      byte[] out = new byte[bytes.remaining()];
-      bytes.get(out);
-      return encodeBase64(out);
-    } catch (CharacterCodingException e) {
-      throw new IllegalArgumentException("invalid utf-8 string", e);
-    }
+    return encodeBase64(data.getBytes(StandardCharsets.UTF_8));
   }
 
   private static String decodeBase64ToString(String base64Str) {
-    try {
-      return StandardCharsets.UTF_8
-          .newDecoder()
-          .onMalformedInput(CodingErrorAction.REPORT)
-          .onUnmappableCharacter(CodingErrorAction.REPORT)
-          .decode(ByteBuffer.wrap(decodeBase64(base64Str)))
-          .toString();
-    } catch (CharacterCodingException e) {
-      throw new IllegalArgumentException("invalid utf-8 string", e);
-    }
+    return new String(decodeBase64(base64Str), StandardCharsets.UTF_8);
   }
 
   /**
