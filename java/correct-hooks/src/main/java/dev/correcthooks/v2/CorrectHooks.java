@@ -1,7 +1,11 @@
 package dev.correcthooks.v2;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.MapperFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.json.JsonMapper;
 import java.nio.ByteBuffer;
 import java.nio.CharBuffer;
 import java.nio.charset.CharacterCodingException;
@@ -159,7 +163,7 @@ public final class CorrectHooks {
     }
 
     if (now > signatureComponents.signedAt + signatureTtlSeconds
-        || now + signatureTtlSeconds < signatureComponents.signedAt  ) {
+        || now + signatureTtlSeconds < signatureComponents.signedAt) {
       throw new VerifyException(VerifyException.Kind.INVALID_SIGNATURE);
     }
 
@@ -313,8 +317,9 @@ public final class CorrectHooks {
     List<PublicJwk> parsedKeys = new ArrayList<>();
     for (JsonNode key : jsonKeySet.get("keys")) {
       try {
-        parsedKeys.add(parsePublicJwk(key));
-      } catch (IllegalArgumentException e) {
+        PublicJwk jwk = JWK_MAPPER.treeToValue(key, PublicJwk.class);
+        parsedKeys.add(jwk);
+      } catch (JsonProcessingException e) {
         continue;
       }
     }
@@ -330,26 +335,13 @@ public final class CorrectHooks {
     return new PublicVerifyingKeySet(parsedKeys);
   }
 
-  private static PublicJwk parsePublicJwk(JsonNode key) {
-    if (!key.isObject() || key.size() != 4) {
-      throw new IllegalArgumentException("invalid jwk");
-    }
-    for (String field : new String[] {"kid", "kty", "crv", "x"}) {
-      JsonNode value = key.get(field);
-      if (value == null || !value.isTextual()) {
-        throw new IllegalArgumentException("invalid jwk");
-      }
-    }
-    return new PublicJwk(
-        UUID.fromString(key.get("kid").asText()),
-        key.get("kty").asText(),
-        key.get("crv").asText(),
-        key.get("x").asText());
-  }
+  private static final ObjectMapper JWK_MAPPER =
+      JsonMapper.builder()
+          .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+          .enable(DeserializationFeature.FAIL_ON_NULL_CREATOR_PROPERTIES)
+          .disable(MapperFeature.ALLOW_COERCION_OF_SCALARS)
+          .build();
 
-  private static boolean isValidHttpMethod(String method) {
-    return VALID_HTTP_METHODS.contains(method);
-  }
 
   /** Decodes and validates a {@link SecretSigningKey}. Throws if the key is invalid. */
   private static Ed25519PrivateKeyParameters decodeSigningKey(SecretSigningKey secretSigningKey) {
@@ -366,6 +358,10 @@ public final class CorrectHooks {
       throw new IllegalArgumentException("public key does not match secret key");
     }
     return signingKey;
+  }
+
+  private static boolean isValidHttpMethod(String method) {
+    return VALID_HTTP_METHODS.contains(method);
   }
 
   /**

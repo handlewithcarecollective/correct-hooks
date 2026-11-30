@@ -540,14 +540,6 @@ export function decodeSignatureHeader(
   return { webhookId, keyId, signedAt, signature };
 }
 
-function encodeBase64(bytes: Buffer): string {
-  return bytes.toString("base64url");
-}
-
-function isValidHttpMethod(method: string): boolean {
-  return VALID_HTTP_METHODS.has(method);
-}
-
 const PublicJwkSchema = z.strictObject({
   kid: z.string().refine(uuid.validate),
   kty: z.string(),
@@ -582,6 +574,14 @@ function parsePublicVerifyingKeySet(jsonKeySet: unknown): PublicVerifyingKeySet 
   }
 
   return { keys: parsedKeys };
+}
+
+function isValidHttpMethod(method: string): boolean {
+  return VALID_HTTP_METHODS.has(method);
+}
+
+function encodeBase64(bytes: Buffer): string {
+  return bytes.toString("base64url");
 }
 
 /**
