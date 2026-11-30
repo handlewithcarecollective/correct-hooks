@@ -1,8 +1,6 @@
 package dev.correcthooks.v2;
 
 import com.fasterxml.jackson.databind.JsonNode;
-
-import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.ArrayList;
 import java.util.UUID;
@@ -63,14 +61,16 @@ public final class Verifier {
    * <p>This function confirms that the provided request signature is valid, that the signature has
    * not expired, and that the request was sent to the intended endpoint.
    *
-   * <p>If the public verifying key set used to validate the request is out of date, verify will make
-   * an http request to refresh it. On Java 8, a blocking request is run on the {@link ForkJoinPool#commonPool() 
-   * common pool}. On Java 11+ the request is made asynchronously with {@code java.net.http.HttpClient}
+   * <p>If the public verifying key set used to validate the request is out of date, verify will
+   * make an http request to refresh it. On Java 8, a blocking request is run on the {@link
+   * ForkJoinPool#commonPool() common pool}. On Java 11+ the request is made asynchronously with
+   * {@code java.net.http.HttpClient}
    *
-   * @return A future that completes with the the signature's verified data. If the signature could not be verified
-   *     the future completes exceptionally with a {@link VerifyException} (wrapped in a {@link
-   *     java.util.concurrent.CompletionException} when observed through {@code join} or dependent
-   *     stages). Any exception indicates that the request should be immediately rejected with a 4xx error.
+   * @return A future that completes with the the signature's verified data. If the signature could
+   *     not be verified the future completes exceptionally with a {@link VerifyException} (wrapped
+   *     in a {@link java.util.concurrent.CompletionException} when observed through {@code join} or
+   *     dependent stages). Any exception indicates that the request should be immediately rejected
+   *     with a 4xx error.
    */
   public CompletableFuture<VerifiedData> verify(VerifyArgs args) {
     long now = CorrectHooks.secondsSinceUnixEpoch();
