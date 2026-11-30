@@ -83,7 +83,6 @@ public final class Verifier {
     PublicVerifyingKeySetData initialKeySet = currentKeySet();
     CompletableFuture<Void> maybeRefreshed;
     if (now > initialKeySet.refreshedAt + publicVerifyingKeySetTtlSeconds) {
-      // A failed refresh is not fatal. The existing key set may still verify the request.
       maybeRefreshed = refreshJwks(initialKeySet.refreshId).handle((ignored, error) -> (Void) null);
     } else {
       maybeRefreshed = CompletableFuture.completedFuture(null);
@@ -147,29 +146,26 @@ public final class Verifier {
         if (error != null) {
           failure = unwrap(error);
         } else {
-          try {
-            PublicVerifyingKeySet keySet = CorrectHooks.parsePublicVerifyingKeySet(keySetJson);
-            long newRefreshTime = CorrectHooks.secondsSinceUnixEpoch();
-            publicVerifyingKeySet =
-                new PublicVerifyingKeySetData(keySet, newRefreshTime, UUID.randomUUID());
-          } catch (Exception e) {
-            failure = e;
-          }
+          PublicVerifyingKeySet keySet = CorrectHooks.parsePublicVerifyingKeySet(keySetJson);
+          long newRefreshTime = CorrectHooks.secondsSinceUnixEpoch();
+          publicVerifyingKeySet =
+              new PublicVerifyingKeySetData(keySet, newRefreshTime, UUID.randomUUID());
         }
-
-        if (failure == null) {
-          result.complete(null);
-        } else if (failure instanceof VerifyException) {
-          result.completeExceptionally(failure);
-        } else {
-          result.completeExceptionally(
-              new VerifyException(
-                  VerifyException.Kind.PUBLIC_VERIFYING_KEY_RETRIEVAL_FAILED, failure));
-        }
+      } catch (Exception e) {
+        failure = e;
       } finally {
         synchronized (refreshLock) {
           refreshInFlight = null;
         }
+      }
+      if (failure == null) {
+        result.complete(null);
+      } else if (failure instanceof VerifyException) {
+        result.completeExceptionally(failure);
+      } else {
+        result.completeExceptionally(
+            new VerifyException(
+                VerifyException.Kind.PUBLIC_VERIFYING_KEY_RETRIEVAL_FAILED, failure));
       }
     });
     return result;
