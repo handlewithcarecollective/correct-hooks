@@ -158,8 +158,8 @@ public final class CorrectHooks {
       throw new VerifyException(VerifyException.Kind.INVALID_SIGNATURE, e);
     }
 
-    if (now - signatureComponents.signedAt > signatureTtlSeconds
-        || signatureComponents.signedAt - now > signatureTtlSeconds) {
+    if (now > signatureComponents.signedAt + signatureTtlSeconds
+        || now + signatureTtlSeconds < signatureComponents.signedAt  ) {
       throw new VerifyException(VerifyException.Kind.INVALID_SIGNATURE);
     }
 
@@ -205,7 +205,7 @@ public final class CorrectHooks {
       verifier.init(false, verifyingKey);
       verifier.update(signatureMessage, 0, signatureMessage.length);
       signatureIsValid = verifier.verifySignature(signatureComponents.signature);
-    } catch (RuntimeException e) {
+    } catch (Exception e) {
       throw new VerifyException(VerifyException.Kind.INVALID_SIGNATURE, e);
     }
     if (!signatureIsValid) {
@@ -244,8 +244,8 @@ public final class CorrectHooks {
    */
   public static Map<String, String> splitVersionedHeader(String header) throws VerifyException {
     Map<String, String> splitHeaders = new HashMap<>();
-    for (String versionedValue : header.split(" ", -1)) {
-      String[] parts = versionedValue.split(",", -1);
+    for (String versionedValue : header.split(" ")) {
+      String[] parts = versionedValue.split(",");
       if (parts.length < 2) {
         continue;
       }
