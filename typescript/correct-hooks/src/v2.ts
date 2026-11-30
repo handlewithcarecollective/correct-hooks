@@ -65,10 +65,7 @@ interface SignatureMessageComponents {
   requestBody: Buffer;
 }
 
-/**
- * This interface is only public for internal testing purposes and will be made private in a future version of this library.
- */
-export interface SignatureHeaderComponents {
+interface SignatureHeaderComponents {
   webhookId: string;
   keyId: string;
   signedAt: number;
@@ -342,7 +339,7 @@ export class Verifier {
    *
    * This function confirms that the provided request signature is valid, that the signature has not expired, and that the request was sent to the intended endpoint.
    *
-   * @throws {@link VerifyError} Any thrown error indicates that the signature could not be verified and the request should be rejected with a 4xx error.
+   * @throws {@link VerifyError} Any thrown error indicates that the signature could not be verified and the request should be immediately rejected with a 4xx error.
    */
   async verify(args: VerifyArgs): Promise<VerifiedData> {
     const now = secondsSinceUnixEpoch();
@@ -512,10 +509,7 @@ function splitVersionedHeader(header: string): Map<string, string> {
   return splitHeaders;
 }
 
-/**
- * This function is only public for internal testing purposes and will be made private in a future version of this library.
- */
-export function encodeSignatureHeader(components: SignatureHeaderComponents): string {
+function encodeSignatureHeader(components: SignatureHeaderComponents): string {
   const webhookIdBase64 = encodeBase64FromString(components.webhookId);
   const keyIdBase64 = encodeBase64FromString(components.keyId);
   const signedAtBase64 = encodeBase64FromString(components.signedAt.toString());
@@ -523,10 +517,7 @@ export function encodeSignatureHeader(components: SignatureHeaderComponents): st
   return `${SIGNATURE_VERSION},${webhookIdBase64}.${keyIdBase64}.${signedAtBase64}.${signatureBase64}`;
 }
 
-/**
- * This function is only public for internal testing purposes and will be made private in a future version of this library.
- */
-export function decodeSignatureHeader(
+function decodeSignatureHeader(
   encodedSignatureComponents: string,
 ): SignatureHeaderComponents {
   const components = encodedSignatureComponents.split(".");
@@ -538,14 +529,6 @@ export function decodeSignatureHeader(
   const signedAt = parseInt(decodeBase64ToString(components[2] as string));
   const signature = decodeBase64(components[3] as string);
   return { webhookId, keyId, signedAt, signature };
-}
-
-function encodeBase64(bytes: Buffer): string {
-  return bytes.toString("base64url");
-}
-
-function isValidHttpMethod(method: string): boolean {
-  return VALID_HTTP_METHODS.has(method);
 }
 
 const PublicJwkSchema = z.strictObject({
@@ -582,6 +565,14 @@ function parsePublicVerifyingKeySet(jsonKeySet: unknown): PublicVerifyingKeySet 
   }
 
   return { keys: parsedKeys };
+}
+
+function isValidHttpMethod(method: string): boolean {
+  return VALID_HTTP_METHODS.has(method);
+}
+
+function encodeBase64(bytes: Buffer): string {
+  return bytes.toString("base64url");
 }
 
 /**

@@ -141,6 +141,7 @@ pub enum VerifyError {
   /// If you get this error, likely either the `public_verifying_key_set_url` the [`Verifier`] was created with is incorrect,
   /// or the webhook producer's endpoint is unavailable.
   PublicVerifyingKeyRetrievalFailed,
+  /// The request's signature is invalid
   InvalidSignature,
   /// The public verifying key set retrieved from `public_verifying_key_set_url` could not be parsed and likely
   /// needs to be updated by the webhook producer.
@@ -328,7 +329,7 @@ impl Verifier {
   ///
   /// This function confirms that the provided request signature is valid, that the signature has not expired, and that the request was sent to the intended endpoint.
   ///
-  /// Any returned error indicates that the signature could not be verified and the request should be rejected with a 4xx error
+  /// Any returned error indicates that the signature could not be verified and the request should be immediately rejected with a 4xx error
   pub async fn verify(&self, args: VerifyArgs<'_>) -> Result<VerifiedData, VerifyError> {
     let now = seconds_since_unix_epoch();
     self.verify_with_time(args, now).await
