@@ -376,7 +376,7 @@ export class Verifier {
    *
    * This function confirms that the provided request signature is valid, that the signature has not expired, and that the request was sent to the intended endpoint.
    *
-   * @throws {@link VerifyError} Any thrown error indicates that the signature could not be verified and the request should be rejected with a 4xx error.
+   * @throws {@link VerifyError} Any thrown error indicates that the signature could not be verified and the request should be immediately rejected with a 4xx error.
    */
   async verify(args: VerifyArgs): Promise<VerifiedData> {
     const now = secondsSinceUnixEpoch();

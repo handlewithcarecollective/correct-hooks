@@ -238,11 +238,7 @@ public final class CorrectHooks {
     return signatureMessage;
   }
 
-  /**
-   * This function is only public for internal testing purposes and will be made private in a future
-   * version of this library.
-   */
-  public static Map<String, String> splitVersionedHeader(String header) throws VerifyException {
+  private static Map<String, String> splitVersionedHeader(String header) throws VerifyException {
     Map<String, String> splitHeaders = new HashMap<>();
     for (String versionedValue : header.split(" ")) {
       String[] parts = versionedValue.split(",");
@@ -290,9 +286,7 @@ public final class CorrectHooks {
     return new SignatureHeaderComponents(webhookId, keyId, signedAt, signature);
   }
 
-  /** Parses a key set fetched from a webhook producer. Throws if the key set is malformed. */
   static PublicVerifyingKeySet parsePublicVerifyingKeySet(JsonNode jsonKeySet) {
-    // The key set must be an object with exactly one field: keys.
     if (!jsonKeySet.isObject()
         || jsonKeySet.size() != 1
         || !jsonKeySet.has("keys")
@@ -329,7 +323,6 @@ public final class CorrectHooks {
           .disable(MapperFeature.ALLOW_COERCION_OF_SCALARS)
           .build();
 
-  /** Decodes and validates a {@link SecretSigningKey}. Throws if the key is invalid. */
   private static Ed25519PrivateKeyParameters decodeSigningKey(SecretSigningKey secretSigningKey) {
     byte[] secretKeyBytes = decodeBase64(secretSigningKey.d);
     if (secretKeyBytes.length != SECRET_KEY_LENGTH) {
@@ -350,11 +343,7 @@ public final class CorrectHooks {
     return VALID_HTTP_METHODS.contains(method);
   }
 
-  /**
-   * This function is only public for internal testing purposes and will be made private in a future
-   * version of this library.
-   */
-  public static String encodeBase64(byte[] data) {
+  private static String encodeBase64(byte[] data) {
     return Base64.getUrlEncoder().withoutPadding().encodeToString(data);
   }
 
@@ -377,10 +366,6 @@ public final class CorrectHooks {
     return new String(decodeBase64(base64Str), StandardCharsets.UTF_8);
   }
 
-  /**
-   * This function is only public for internal testing purposes and will be made private in a future
-   * version of this library.
-   */
   public static long secondsSinceUnixEpoch() {
     return System.currentTimeMillis() / 1000;
   }

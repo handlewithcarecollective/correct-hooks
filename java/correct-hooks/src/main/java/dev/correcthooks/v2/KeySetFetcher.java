@@ -9,14 +9,6 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ForkJoinPool;
 
-/**
- * Retrieves the public verifying key set JSON over HTTP.
- *
- * <p>This is the Java 8 implementation. Java 8 has no asynchronous HTTP client, so the blocking
- * {@link HttpURLConnection} request runs on the {@link ForkJoinPool#commonPool() common pool}. The
- * jar is a multi-release jar, and on Java 11+ this class is replaced by an implementation that uses
- * the asynchronous {@code java.net.http.HttpClient}.
- */
 final class KeySetFetcher {
   private KeySetFetcher() {}
 

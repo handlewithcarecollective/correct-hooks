@@ -329,7 +329,7 @@ impl Verifier {
   ///
   /// This function confirms that the provided request signature is valid, that the signature has not expired, and that the request was sent to the intended endpoint.
   ///
-  /// Any returned error indicates that the signature could not be verified and the request should be rejected with a 4xx error
+  /// Any returned error indicates that the signature could not be verified and the request should be immediately rejected with a 4xx error
   pub async fn verify(&self, args: VerifyArgs<'_>) -> Result<VerifiedData, VerifyError> {
     let now = seconds_since_unix_epoch();
     self.verify_with_time(args, now).await
