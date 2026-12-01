@@ -407,8 +407,11 @@ impl Verifier {
       },
     };
 
-    *self.public_verifying_key_set.write().unwrap() = Arc::new(new_public_verifying_key_set);
+    *self.public_verifying_key_set.write().unwrap() = Arc::new(new_public_verifying_key_set.clone());
 
+    if let Some(error) = new_public_verifying_key_set.refresh_error {
+      return Err(error);
+    }
     Ok(())
   }
 
