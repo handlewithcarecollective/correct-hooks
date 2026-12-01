@@ -187,6 +187,8 @@ async fn verify_webhook_test() {
   assert_eq!(verify_result.webhook_id, signature_components.webhook_id);
 }
 
+// This test is potentially flaky because there is not a way to specify the signed_at timestamp for the signature
+// If the two signatures fall on separate second boundaries, the signatures will not match
 #[tokio::test]
 #[async_backtrace::framed]
 async fn identical_signature_test() {
