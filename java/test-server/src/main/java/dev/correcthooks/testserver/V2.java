@@ -28,6 +28,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 
 final class V2 {
   private V2() {}
@@ -56,6 +57,30 @@ final class V2 {
 
   static final class RegisterPublicVerifyingKeySetRequest {
     public JsonNode publicVerifyingKeySet;
+    public Long delayMillis;
+    public Boolean error;
+  }
+
+  static final class GetPublicVerifyingKeySetFetchCountResponse {
+    public final int fetchCount;
+
+    GetPublicVerifyingKeySetFetchCountResponse(int fetchCount) {
+      this.fetchCount = fetchCount;
+    }
+  }
+
+  static final class KeySetData {
+    final JsonNode keySet;
+    final AtomicInteger fetchCount;
+    final Long delayMillis;
+    final boolean error;
+
+    KeySetData(JsonNode keySet, AtomicInteger fetchCount, Long delayMillis, boolean error) {
+      this.keySet = keySet;
+      this.fetchCount = fetchCount;
+      this.delayMillis = delayMillis;
+      this.error = error;
+    }
   }
 
   static final class VerifyWithTimeWithVerifierRequest {
@@ -66,7 +91,7 @@ final class V2 {
     public long now;
   }
 
-  private static final Map<UUID, JsonNode> publicVerifyingKeySets = new ConcurrentHashMap<>();
+  private static final Map<UUID, KeySetData> publicVerifyingKeySets = new ConcurrentHashMap<>();
   private static final Map<UUID, Verifier> verifiers = new ConcurrentHashMap<>();
 
   static void main(int port) throws IOException {
@@ -83,6 +108,11 @@ final class V2 {
     route(server, "POST", "/verify_with_time", V2::verifyWithTimeEndpoint);
     route(server, "POST", "/register_public_verifying_key_set/", V2::registerPublicVerifyingKeySet);
     route(server, "GET", "/get_public_verifying_key_set/", V2::getPublicVerifyingKeySet);
+    route(
+        server,
+        "GET",
+        "/get_public_verifying_key_set_fetch_count/",
+        V2::getPublicVerifyingKeySetFetchCount);
     route(server, "POST", "/register_new_verifier/", V2::registerNewVerifier);
     route(server, "POST", "/verify_with_time_with_verifier/", V2::verifyWithTimeWithVerifier);
 
@@ -167,7 +197,16 @@ final class V2 {
     RegisterPublicVerifyingKeySetRequest request =
         readJson(exchange, RegisterPublicVerifyingKeySetRequest.class);
     if (request.publicVerifyingKeySet != null && !request.publicVerifyingKeySet.isNull()) {
-      publicVerifyingKeySets.put(id, request.publicVerifyingKeySet);
+      KeySetData existing = publicVerifyingKeySets.get(id);
+      // Preserve the fetch count across re-registration.
+      AtomicInteger fetchCount = existing != null ? existing.fetchCount : new AtomicInteger();
+      publicVerifyingKeySets.put(
+          id,
+          new KeySetData(
+              request.publicVerifyingKeySet,
+              fetchCount,
+              request.delayMillis,
+              request.error.equals(true)));
     } else {
       publicVerifyingKeySets.remove(id);
     }
@@ -176,12 +215,31 @@ final class V2 {
 
   private static void getPublicVerifyingKeySet(HttpExchange exchange) throws Exception {
     UUID id = UUID.fromString(pathId(exchange, "/get_public_verifying_key_set/"));
-    JsonNode publicVerifyingKeySet = publicVerifyingKeySets.get(id);
-    if (publicVerifyingKeySet == null) {
+    KeySetData keySetData = publicVerifyingKeySets.get(id);
+    if (keySetData == null) {
       respond(exchange, 404);
       return;
     }
-    respondJson(exchange, publicVerifyingKeySet);
+    if (keySetData.delayMillis != null) {
+      Thread.sleep(keySetData.delayMillis);
+    }
+    keySetData.fetchCount.incrementAndGet();
+    if (keySetData.error) {
+      respond(exchange, 500);
+      return;
+    }
+    respondJson(exchange, keySetData.keySet);
+  }
+
+  private static void getPublicVerifyingKeySetFetchCount(HttpExchange exchange) throws Exception {
+    UUID id = UUID.fromString(pathId(exchange, "/get_public_verifying_key_set_fetch_count/"));
+    KeySetData keySetData = publicVerifyingKeySets.get(id);
+    if (keySetData == null) {
+      respond(exchange, 404);
+      return;
+    }
+    respondJson(
+        exchange, new GetPublicVerifyingKeySetFetchCountResponse(keySetData.fetchCount.get()));
   }
 
   private static void registerNewVerifier(HttpExchange exchange) throws Exception {

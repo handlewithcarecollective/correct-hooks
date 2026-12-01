@@ -7,8 +7,7 @@ use correct_hooks::v2::{
 };
 use reqwest::Client;
 use test_server::v2::{
-  ApiResponse, CreatePublicVerifyingKeySetRequest, RegisterPublicVerifyingKeySetRequest,
-  SignRequest, VerifyWithTimeRequest, VerifyWithTimeWithVerifierRequest,
+  ApiResponse, CreatePublicVerifyingKeySetRequest, GetPublicVerifyingKeySetFetchCountResponse, RegisterPublicVerifyingKeySetRequest, SignRequest, VerifyWithTimeRequest, VerifyWithTimeWithVerifierRequest,
 };
 use uuid::Uuid;
 
@@ -158,6 +157,22 @@ impl CorrectHooksTestClient {
     public_verifying_key_set_id: Uuid,
     public_verifying_key_set: Option<serde_json::Value>,
   ) {
+    self.set_public_verifying_key_set_with_params(
+      public_verifying_key_set_id, 
+      public_verifying_key_set, 
+      None, 
+      None)
+    .await;   
+  }
+
+  #[async_backtrace::framed]
+  pub async fn set_public_verifying_key_set_with_params(
+    &self,
+    public_verifying_key_set_id: Uuid,
+    public_verifying_key_set: Option<serde_json::Value>,
+    delay_millis: Option<u64>,
+    error: Option<bool>,
+  ) {
     let response = self
       .http_client
       .post(format!(
@@ -167,6 +182,8 @@ impl CorrectHooksTestClient {
       .timeout(Duration::from_secs(2))
       .json(&RegisterPublicVerifyingKeySetRequest {
         public_verifying_key_set: public_verifying_key_set.clone(),
+        delay_millis,
+        error,
       })
       .send()
       .await
@@ -177,6 +194,29 @@ impl CorrectHooksTestClient {
       response.status()
     );
   }
+
+    #[async_backtrace::framed]
+  pub async fn get_public_verifying_key_set_fetch_count(
+    &self,
+    public_verifying_key_set_id: Uuid,
+  ) -> usize {
+    let response = self
+      .http_client
+      .get(format!(
+        "http://localhost:{}/get_public_verifying_key_set_fetch_count/{}",
+        self.test_server_port, public_verifying_key_set_id
+      ))
+      .timeout(Duration::from_secs(2))
+      .send()
+      .await
+      .unwrap();
+    if let Ok(body) = response.json::<GetPublicVerifyingKeySetFetchCountResponse>().await {
+      return body.fetch_count
+    } else {
+      panic!("Public verifying key set not found");
+    }
+  }
+
 
   #[async_backtrace::framed]
   pub async fn register_new_verifier(

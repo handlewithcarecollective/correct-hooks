@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 use std::net::SocketAddr;
 use std::sync::Arc;
+use std::time::Duration;
 
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
@@ -16,6 +17,7 @@ use correct_hooks::{
 };
 use serde::{Deserialize, Serialize};
 use tokio::sync::Mutex;
+use tokio::time::sleep;
 use uuid::Uuid;
 
 #[derive(Parser, Clone, Debug)]
@@ -25,8 +27,15 @@ struct ServerConfig {
 }
 
 pub struct ServerState {
-  pub public_verifying_key_sets: Mutex<HashMap<Uuid, serde_json::Value>>,
-  pub verifiers: Mutex<HashMap<Uuid, Verifier>>,
+  pub public_verifying_key_sets: Mutex<HashMap<Uuid, KeySetData>>,
+  pub verifiers: Mutex<HashMap<Uuid, Arc<Verifier>>>,
+}
+
+pub struct KeySetData {
+  pub key_set: serde_json::Value,
+  pub fetch_count: usize,
+  pub delay_millis: Option<u64>,
+  pub error: bool,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -66,6 +75,8 @@ pub struct VerifyWithTimeRequest {
 #[serde(rename_all = "camelCase")]
 pub struct RegisterPublicVerifyingKeySetRequest {
   pub public_verifying_key_set: Option<serde_json::Value>,
+  pub delay_millis: Option<u64>,
+  pub error: Option<bool>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -76,6 +87,12 @@ pub struct VerifyWithTimeWithVerifierRequest {
   pub correct_hooks_signature: String,
   pub body: String,
   pub now: u64,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GetPublicVerifyingKeySetFetchCountResponse {
+  pub fetch_count: usize
 }
 
 pub async fn main() {
@@ -107,6 +124,10 @@ pub async fn main() {
     .route(
       "/get_public_verifying_key_set/{id}",
       get(get_public_verifying_key_set),
+    )
+    .route(
+      "/get_public_verifying_key_set_fetch_count/{id}",
+      get(get_public_verifying_key_set_fetch_count),
     )
     .route("/register_new_verifier/{id}", post(register_new_verifier))
     .route(
@@ -224,11 +245,15 @@ async fn register_public_verifying_key_set(
   Json(request): Json<RegisterPublicVerifyingKeySetRequest>,
 ) -> StatusCode {
   if let Some(public_verifying_key_set) = request.public_verifying_key_set {
-    server_state
-      .public_verifying_key_sets
-      .lock()
-      .await
-      .insert(id, public_verifying_key_set);
+    let mut key_sets = server_state.public_verifying_key_sets.lock().await;
+    let fetch_count = key_sets.get(&id).map_or(0, |existing| existing.fetch_count);
+    let key_set = KeySetData {
+      key_set: public_verifying_key_set,
+      fetch_count,
+      delay_millis: request.delay_millis,
+      error: request.error.is_some() && request.error.unwrap()
+    };
+    key_sets.insert(id, key_set);
   } else {
     server_state
       .public_verifying_key_sets
@@ -243,10 +268,32 @@ async fn get_public_verifying_key_set(
   State(server_state): State<Arc<ServerState>>,
   Path(id): Path<Uuid>,
 ) -> Result<Json<serde_json::Value>, StatusCode> {
-  if let Some(public_verifying_key_set) =
-    server_state.public_verifying_key_sets.lock().await.get(&id)
+  if let Some(key_set) =
+    server_state.public_verifying_key_sets.lock().await.get_mut(&id)
   {
-    return Ok(Json(public_verifying_key_set.clone()));
+    if let Some(delay_millis) = key_set.delay_millis {
+      sleep(Duration::from_millis(delay_millis)).await;
+    }
+    key_set.fetch_count += 1;
+    if key_set.error {
+      return Err(StatusCode::INTERNAL_SERVER_ERROR);
+    }
+    return Ok(Json(key_set.key_set.clone()));
+  } else {
+    Err(StatusCode::NOT_FOUND)
+  }
+}
+
+async fn get_public_verifying_key_set_fetch_count(
+  State(server_state): State<Arc<ServerState>>,
+  Path(id): Path<Uuid>,
+) -> Result<Json<GetPublicVerifyingKeySetFetchCountResponse>, StatusCode> {
+  if let Some(key_set) =
+    server_state.public_verifying_key_sets.lock().await.get_mut(&id)
+  {
+    Ok(Json(GetPublicVerifyingKeySetFetchCountResponse {
+      fetch_count: key_set.fetch_count,
+    }))
   } else {
     Err(StatusCode::NOT_FOUND)
   }
@@ -258,9 +305,10 @@ async fn register_new_verifier(
   Json(request): Json<VerifierConfig>,
 ) -> StatusCode {
   let verifier = Verifier::new(request);
-  server_state.verifiers.lock().await.insert(id, verifier);
+  server_state.verifiers.lock().await.insert(id, Arc::new(verifier));
   StatusCode::OK
 }
+
 #[axum::debug_handler]
 async fn verify_with_time_with_verifier(
   State(server_state): State<Arc<ServerState>>,
@@ -268,8 +316,7 @@ async fn verify_with_time_with_verifier(
   Json(request): Json<VerifyWithTimeWithVerifierRequest>,
 ) -> Json<ApiResponse<VerifiedData>> {
   let body = decode_base64(&request.body).unwrap();
-  let mut verifiers_guard = server_state.verifiers.lock().await;
-  let verifier = verifiers_guard.get_mut(&id).unwrap();
+  let verifier = server_state.verifiers.lock().await.get(&id).unwrap().clone();
   let result = verifier
     .verify_with_time(
       VerifyArgs {

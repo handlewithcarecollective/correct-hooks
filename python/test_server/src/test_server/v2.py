@@ -79,6 +79,26 @@ class VerifyWithTimeRequest(CamelCaseBaseModel):
 
 class RegisterPublicVerifyingKeySetRequest(CamelCaseBaseModel):
   public_verifying_key_set: dict[str, Any] | None
+  delay_millis: int | None = None
+  error: bool | None = None
+
+
+class GetPublicVerifyingKeySetFetchCountResponse(CamelCaseBaseModel):
+  fetch_count: int
+
+
+class KeySetData:
+  def __init__(
+    self,
+    key_set: dict[str, Any],
+    fetch_count: int,
+    delay_millis: int | None,
+    error: bool,
+  ) -> None:
+    self.key_set = key_set
+    self.fetch_count = fetch_count
+    self.delay_millis = delay_millis
+    self.error = error
 
 
 class VerifyWithTimeWithVerifierRequest(CamelCaseBaseModel):
@@ -90,7 +110,7 @@ class VerifyWithTimeWithVerifierRequest(CamelCaseBaseModel):
 
 
 app = FastAPI()
-public_verifying_key_sets: dict[uuid.UUID, dict[str, Any]] = {}
+public_verifying_key_sets: dict[uuid.UUID, KeySetData] = {}
 verifiers: dict[uuid.UUID, Verifier] = {}
 
 
@@ -177,18 +197,38 @@ async def register_public_verifying_key_set(
   id: uuid.UUID, request: RegisterPublicVerifyingKeySetRequest
 ) -> None:
   if request.public_verifying_key_set is not None:
-    public_verifying_key_sets[id] = request.public_verifying_key_set
+    existing = public_verifying_key_sets.get(id)
+    public_verifying_key_sets[id] = KeySetData(
+      key_set=request.public_verifying_key_set,
+      fetch_count=existing.fetch_count if existing is not None else 0,
+      delay_millis=request.delay_millis,
+      error=request.error is True,
+    )
   else:
     public_verifying_key_sets.pop(id, None)
 
 
 @app.get("/get_public_verifying_key_set/{id}")
 async def get_public_verifying_key_set(id: uuid.UUID) -> dict[str, Any]:
-  key_set = public_verifying_key_sets.get(id)
-  if key_set is not None:
-    return public_verifying_key_sets[id]
-  else:
+  key_set_data = public_verifying_key_sets.get(id)
+  if key_set_data is None:
     raise HTTPException(status_code=404)
+  if key_set_data.delay_millis is not None:
+    await asyncio.sleep(key_set_data.delay_millis / 1000)
+  key_set_data.fetch_count += 1
+  if key_set_data.error:
+    raise HTTPException(status_code=500)
+  return key_set_data.key_set
+
+
+@app.get("/get_public_verifying_key_set_fetch_count/{id}")
+async def get_public_verifying_key_set_fetch_count(
+  id: uuid.UUID,
+) -> GetPublicVerifyingKeySetFetchCountResponse:
+  key_set_data = public_verifying_key_sets.get(id)
+  if key_set_data is None:
+    raise HTTPException(status_code=404)
+  return GetPublicVerifyingKeySetFetchCountResponse(fetch_count=key_set_data.fetch_count)
 
 
 @app.post("/register_new_verifier/{id}")

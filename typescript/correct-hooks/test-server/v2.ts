@@ -47,6 +47,8 @@ interface VerifyWithTimeRequest {
 
 interface RegisterPublicVerifyingKeySetRequest {
   publicVerifyingKeySet?: unknown;
+  delayMillis?: number | null;
+  error?: boolean | null;
 }
 
 interface VerifyWithTimeWithVerifierRequest {
@@ -57,7 +59,14 @@ interface VerifyWithTimeWithVerifierRequest {
   now: number;
 }
 
-const publicVerifyingKeySets = new Map<string, unknown>();
+interface KeySetData {
+  keySet: unknown;
+  fetchCount: number;
+  delayMillis: number | null;
+  error: boolean;
+}
+
+const publicVerifyingKeySets = new Map<string, KeySetData>();
 const verifiers = new Map<string, Verifier>();
 
 function ok<T>(output: T): ApiResponse<T> {
@@ -135,20 +144,40 @@ app.post("/register_public_verifying_key_set/:id", async (c) => {
   const request = await c.req.json<RegisterPublicVerifyingKeySetRequest>();
   const id = c.req.param("id");
   if (request.publicVerifyingKeySet) {
-    publicVerifyingKeySets.set(id, request.publicVerifyingKeySet);
+    publicVerifyingKeySets.set(id, {
+      keySet: request.publicVerifyingKeySet,
+      fetchCount: publicVerifyingKeySets.get(id)?.fetchCount ?? 0,
+      delayMillis: request.delayMillis ?? null,
+      error: request.error === true,
+    });
   } else {
     publicVerifyingKeySets.delete(id);
   }
   return c.body(null, 200);
 });
 
-app.get("/get_public_verifying_key_set/:id", (c) => {
+app.get("/get_public_verifying_key_set/:id", async (c) => {
   const id = c.req.param("id");
-  const keySet = publicVerifyingKeySets.get(id);
-  if (keySet === undefined) {
+  const keySetData = publicVerifyingKeySets.get(id);
+  if (keySetData === undefined) {
     return c.body(null, 404);
   }
-  return c.json(keySet);
+  if (keySetData.delayMillis !== null) {
+    await new Promise((resolve) => setTimeout(resolve, keySetData.delayMillis!));
+  }
+  keySetData.fetchCount += 1;
+  if (keySetData.error) {
+    return c.body(null, 500);
+  }
+  return c.json(keySetData.keySet);
+});
+
+app.get("/get_public_verifying_key_set_fetch_count/:id", (c) => {
+  const keySetData = publicVerifyingKeySets.get(c.req.param("id"));
+  if (keySetData === undefined) {
+    return c.body(null, 404);
+  }
+  return c.json({ fetchCount: keySetData.fetchCount });
 });
 
 app.post("/register_new_verifier/:id", async (c) => {

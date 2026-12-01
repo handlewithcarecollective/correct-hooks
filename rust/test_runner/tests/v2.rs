@@ -6,3 +6,5 @@ mod cross_library_tests;
 mod invalid_signature_tests;
 #[path = "v2/verifier_tests.rs"]
 mod verifier_tests;
+#[path = "v2/key_set_fetch_tests.rs"]
+mod key_set_fetch_tests;
