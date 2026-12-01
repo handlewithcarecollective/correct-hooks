@@ -206,7 +206,7 @@ final class V2 {
               request.publicVerifyingKeySet,
               fetchCount,
               request.delayMillis,
-              request.error.equals(true)));
+              Boolean.TRUE.equals(request.error)));
     } else {
       publicVerifyingKeySets.remove(id);
     }
