@@ -316,6 +316,7 @@ class Verifier:
     self._public_verifying_key_set = PublicVerifyingKeySet(keys=[])
     self._public_verifying_key_set_refreshed_at = 0
     self._public_verifying_key_set_refresh_id = uuid.uuid4()
+    self._public_verifying_key_set_refresh_error: Exception | None = None
     self._public_verifying_key_set_refresh_lock = asyncio.Lock()
 
   async def verify(self, args: VerifyArgs) -> VerifiedData:
@@ -422,18 +423,31 @@ class Verifier:
   async def _refresh_jwks(self, old_refresh_id: uuid.UUID) -> None:
     async with self._public_verifying_key_set_refresh_lock:
       if self._public_verifying_key_set_refresh_id != old_refresh_id:
+        if self._public_verifying_key_set_refresh_error is not None:
+          raise self._public_verifying_key_set_refresh_error
         return
+
+      try:
+        key_set = await self._fetch_jwks()
+      except Exception as e:
+        self._public_verifying_key_set_refresh_error = e
+        self._public_verifying_key_set_refresh_id = uuid.uuid4()
+        raise
+
+      self._public_verifying_key_set = key_set
+      self._public_verifying_key_set_refreshed_at = _seconds_since_unix_epoch()
+      self._public_verifying_key_set_refresh_error = None
+      self._public_verifying_key_set_refresh_id = uuid.uuid4()
+
+  async def _fetch_jwks(self) -> PublicVerifyingKeySet:
+    try:
       async with httpx.AsyncClient() as client:
         response = await client.get(str(self._public_verifying_key_set_url))
       if response.status_code != 200:
         raise PublicVerifyingKeyRetrievalFailed()
-      try:
-        key_set = _parse_public_verifying_key_set(response.content)
-      except Exception as e:
-        raise PublicVerifyingKeyRetrievalFailed() from e
-      self._public_verifying_key_set = key_set
-      self._public_verifying_key_set_refreshed_at = _seconds_since_unix_epoch()
-      self._public_verifying_key_set_refresh_id = uuid.uuid4()
+      return _parse_public_verifying_key_set(response.content)
+    except Exception as e:
+      raise PublicVerifyingKeyRetrievalFailed from e
 
   def _refresh_jwks_sync(self) -> None:
     new_refresh_time = _seconds_since_unix_epoch()

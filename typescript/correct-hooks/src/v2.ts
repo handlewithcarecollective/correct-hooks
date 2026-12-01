@@ -320,6 +320,7 @@ export class Verifier {
   private publicVerifyingKeySet: PublicVerifyingKeySet;
   private publicVerifyingKeySetRefreshedAt: number;
   private publicVerifyingKeySetRefreshId: string;
+  private publicVerifyingKeySetRefreshError: VerifyError | null;
   private publicVerifyingKeySetRefreshLock: Mutex;
 
   /** Create a new {@link Verifier}. */
@@ -331,6 +332,7 @@ export class Verifier {
     this.publicVerifyingKeySet = { keys: [] };
     this.publicVerifyingKeySetRefreshedAt = 0;
     this.publicVerifyingKeySetRefreshId = randomUUID();
+    this.publicVerifyingKeySetRefreshError = null;
     this.publicVerifyingKeySetRefreshLock = new Mutex();
   }
 
@@ -380,26 +382,37 @@ export class Verifier {
     const release = await this.publicVerifyingKeySetRefreshLock.acquire();
     try {
       if (this.publicVerifyingKeySetRefreshId != oldRefreshId) {
+        if (this.publicVerifyingKeySetRefreshError !== null) {
+          throw this.publicVerifyingKeySetRefreshError;
+        }
         return;
       }
-      const new_refresh_time = secondsSinceUnixEpoch();
-      let response: Response;
 
-      response = await fetch(this.publicVerifyingKeySetUrl);
-      if (response.status !== 200) {
-        throw new VerifyError("PublicVerifyingKeyRetrievalFailed");
-      }
       let keySet: PublicVerifyingKeySet;
       try {
-        keySet = parsePublicVerifyingKeySet(await response.json());
-      } catch {
-        throw new VerifyError("PublicVerifyingKeyRetrievalFailed");
+        keySet = await this.fetchJwks();
+      } catch (error) {
+        this.publicVerifyingKeySetRefreshError = new VerifyError("PublicVerifyingKeyRetrievalFailed");
+        this.publicVerifyingKeySetRefreshId = randomUUID();
+        throw this.publicVerifyingKeySetRefreshError;
       }
+
       this.publicVerifyingKeySet = keySet;
-      this.publicVerifyingKeySetRefreshedAt = new_refresh_time;
+      this.publicVerifyingKeySetRefreshedAt = secondsSinceUnixEpoch();
+      this.publicVerifyingKeySetRefreshError = null;
+      this.publicVerifyingKeySetRefreshId = randomUUID();
     } finally {
       release();
     }
+  }
+
+  private async fetchJwks(): Promise<PublicVerifyingKeySet> {
+    let response: Response;
+    response = await fetch(this.publicVerifyingKeySetUrl);
+    if (response.status !== 200) {
+      throw new VerifyError("PublicVerifyingKeyRetrievalFailed");
+    }
+    return parsePublicVerifyingKeySet(await response.json());
   }
 }
 
