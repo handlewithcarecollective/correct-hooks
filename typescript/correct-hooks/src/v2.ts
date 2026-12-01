@@ -391,8 +391,10 @@ export class Verifier {
       let keySet: PublicVerifyingKeySet;
       try {
         keySet = await this.fetchJwks();
-      } catch (error) {
-        this.publicVerifyingKeySetRefreshError = new VerifyError("PublicVerifyingKeyRetrievalFailed");
+      } catch {
+        this.publicVerifyingKeySetRefreshError = new VerifyError(
+          "PublicVerifyingKeyRetrievalFailed",
+        );
         this.publicVerifyingKeySetRefreshId = randomUUID();
         throw this.publicVerifyingKeySetRefreshError;
       }
