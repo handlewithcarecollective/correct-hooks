@@ -431,7 +431,6 @@ export class Verifier {
       if (this.publicVerifyingKeySetRefreshId != oldRefreshId) {
         return;
       }
-      const new_refresh_time = secondsSinceUnixEpoch();
       let response: Response;
 
       response = await fetch(this.publicVerifyingKeySetUrl);
@@ -445,7 +444,8 @@ export class Verifier {
         throw new VerifyError("PublicVerifyingKeyRetrievalFailed");
       }
       this.publicVerifyingKeySet = keySet;
-      this.publicVerifyingKeySetRefreshedAt = new_refresh_time;
+      this.publicVerifyingKeySetRefreshedAt = secondsSinceUnixEpoch();
+      this.publicVerifyingKeySetRefreshId = randomUUID();
     } finally {
       release();
     }

@@ -460,7 +460,6 @@ class Verifier:
       self._public_verifying_key_set_refresh_id = uuid.uuid4()
 
   def _refresh_jwks_sync(self) -> None:
-    new_refresh_time = _seconds_since_unix_epoch()
     with httpx.Client() as client:
       response = client.get(str(self._public_verifying_key_set_url))
     if response.status_code != 200:
@@ -470,7 +469,7 @@ class Verifier:
     except Exception as e:
       raise PublicVerifyingKeyRetrievalFailed() from e
     self._public_verifying_key_set = key_set
-    self._public_verifying_key_set_refreshed_at = new_refresh_time
+    self._public_verifying_key_set_refreshed_at = _seconds_since_unix_epoch()
 
 
 def verify_with_time(
