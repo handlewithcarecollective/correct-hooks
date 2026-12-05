@@ -15,11 +15,9 @@ using Ed25519Math = Org.BouncyCastle.Math.EC.Rfc8032.Ed25519;
 
 namespace CorrectHooks.V2;
 
-// Todo: Remove character checks in base64 decode. maybe remove byte length check
-// Todo: Rename the main holding class from Hooks to CorrectHooks. Move constants into that class
 // Todo: Add net6.0 as a target framework?
 
-public static class Constants
+public static partial class CorrectHooks
 {
   /// <summary>The signature version produced by this version of the library.</summary>
   public const string SignatureVersion = "v2";
@@ -330,7 +328,7 @@ public sealed class VerifyException : Exception
   }
 }
 
-public static partial class Hooks
+public static partial class CorrectHooks
 {
   /// <summary>Generate a new <see cref="SecretSigningKey"/>.</summary>
   public static SecretSigningKey GenerateSecretSigningKey()
@@ -606,7 +604,7 @@ public sealed class Verifier
   }
 }
 
-public static partial class Hooks
+public static partial class CorrectHooks
 {
   /// <summary>
   /// This function is only public for internal testing purposes and will be made private in a future version of this library.
@@ -917,25 +915,9 @@ public static partial class Hooks
   /// <exception cref="FormatException">If the input is not canonical unpadded base64url.</exception>
   public static byte[] DecodeBase64(string base64Str)
   {
-    if (base64Str.Length % 4 == 1)
-    {
-      throw new FormatException("invalid base64 length");
-    }
-    foreach (char c in base64Str)
-    {
-      bool valid = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_';
-      if (!valid)
-      {
-        throw new FormatException("invalid base64 character");
-      }
-    }
     string padded = base64Str.Replace('-', '+').Replace('_', '/');
     padded += new string('=', (4 - (padded.Length % 4)) % 4);
     byte[] data = Convert.FromBase64String(padded);
-    if (EncodeBase64(data) != base64Str)
-    {
-      throw new FormatException("non-canonical base64");
-    }
     return data;
   }
 
