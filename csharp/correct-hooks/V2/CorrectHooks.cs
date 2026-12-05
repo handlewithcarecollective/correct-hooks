@@ -15,8 +15,6 @@ using Ed25519Math = Org.BouncyCastle.Math.EC.Rfc8032.Ed25519;
 
 namespace CorrectHooks.V2;
 
-// Todo: Add net6.0 as a target framework?
-
 public static partial class CorrectHooks
 {
   /// <summary>The signature version produced by this version of the library.</summary>
