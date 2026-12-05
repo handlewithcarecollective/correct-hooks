@@ -15,7 +15,6 @@ using Ed25519Math = Org.BouncyCastle.Math.EC.Rfc8032.Ed25519;
 
 namespace CorrectHooks.V2;
 
-// Todo: Make properites not public where possible, opt into serialization
 // Todo: Make json serialization fields and required and not null.
 // Todp: Remove hash and equality implementations where not used by the test server.
 // Todo: Maybe remove has and equality implementations in java too.
@@ -56,23 +55,28 @@ public static class Constants
 /// </summary>
 public sealed class SecretSigningKey : IEquatable<SecretSigningKey>
 {
+  [JsonInclude]
   [JsonPropertyName("kid")]
-  public Guid Kid { get; }
+  internal Guid Kid { get; }
 
+  [JsonInclude]
   [JsonPropertyName("kty")]
-  public string Kty { get; }
+  internal string Kty { get; }
 
+  [JsonInclude]
   [JsonPropertyName("crv")]
-  public string Crv { get; }
+  internal string Crv { get; }
 
+  [JsonInclude]
   [JsonPropertyName("x")]
-  public string X { get; }
+  internal string X { get; }
 
+  [JsonInclude]
   [JsonPropertyName("d")]
-  public string D { get; }
+  internal string D { get; }
 
   [JsonConstructor]
-  public SecretSigningKey(Guid kid, string kty, string crv, string x, string d)
+  internal SecretSigningKey(Guid kid, string kty, string crv, string x, string d)
   {
     Kid = kid;
     Kty = kty;
@@ -107,22 +111,26 @@ public sealed class SecretSigningKey : IEquatable<SecretSigningKey>
   }
 }
 
-public sealed class PublicJwk
+internal sealed class PublicJwk
 {
+  [JsonInclude]
   [JsonPropertyName("kid")]
-  public Guid Kid { get; }
+  internal Guid Kid { get; }
 
+  [JsonInclude]
   [JsonPropertyName("kty")]
-  public string Kty { get; }
+  internal string Kty { get; }
 
+  [JsonInclude]
   [JsonPropertyName("crv")]
-  public string Crv { get; }
+  internal string Crv { get; }
 
+  [JsonInclude]
   [JsonPropertyName("x")]
-  public string X { get; }
+  internal string X { get; }
 
   [JsonConstructor]
-  public PublicJwk(Guid kid, string kty, string crv, string x)
+  internal PublicJwk(Guid kid, string kty, string crv, string x)
   {
     Kid = kid;
     Kty = kty;
@@ -134,11 +142,12 @@ public sealed class PublicJwk
 /// <summary>A set of public keys used to verify signed requests.</summary>
 public sealed class PublicVerifyingKeySet
 {
+  [JsonInclude]
   [JsonPropertyName("keys")]
-  public IReadOnlyList<PublicJwk> Keys { get; }
+  internal IReadOnlyList<PublicJwk> Keys { get; }
 
   [JsonConstructor]
-  public PublicVerifyingKeySet(IReadOnlyList<PublicJwk> keys)
+  internal PublicVerifyingKeySet(IReadOnlyList<PublicJwk> keys)
   {
     Keys = keys;
   }
