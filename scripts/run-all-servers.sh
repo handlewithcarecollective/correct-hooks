@@ -14,3 +14,4 @@ nohup "./scripts/individual-scripts/v2/typescript-test-server.sh" > /dev/null 2>
 ./scripts/individual-scripts/v2/java-build.sh
 nohup "./scripts/individual-scripts/v2/java8-test-server.sh" > /dev/null 2>&1 &
 nohup "./scripts/individual-scripts/v2/java11-test-server.sh" > /dev/null 2>&1 &
+nohup "./scripts/individual-scripts/v2/csharp-test-server.sh" > /dev/null 2>&1 &

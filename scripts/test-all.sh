@@ -19,6 +19,8 @@ echo "!!! TESTING JAVA 8 V2"
 ./scripts/individual-scripts/v2/test-java8.sh
 echo "!!! TESTING JAVA 11 V2"
 ./scripts/individual-scripts/v2/test-java11.sh
+echo "!!! TESTING CSHARP V2"
+./scripts/individual-scripts/v2/test-csharp.sh
 
 echo "!!! TESTING RUST V1"
 ./scripts/individual-scripts/v1/test-rust.sh
