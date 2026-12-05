@@ -15,9 +15,6 @@ using Ed25519Math = Org.BouncyCastle.Math.EC.Rfc8032.Ed25519;
 
 namespace CorrectHooks.V2;
 
-// Todo: Make json serialization fields and required and not null.
-// Todp: Remove hash and equality implementations where not used by the test server.
-// Todo: Maybe remove has and equality implementations in java too.
 // Todo: Remove character checks in base64 decode. maybe remove byte length check
 // Todo: Rename the main holding class from Hooks to CorrectHooks. Move constants into that class
 // Todo: Add net6.0 as a target framework?
@@ -56,86 +53,63 @@ public static class Constants
 public sealed class SecretSigningKey : IEquatable<SecretSigningKey>
 {
   [JsonInclude]
+  [JsonRequired]
   [JsonPropertyName("kid")]
-  internal Guid Kid { get; }
+  internal Guid Kid { get; private set; }
 
   [JsonInclude]
+  [JsonRequired]
   [JsonPropertyName("kty")]
-  internal string Kty { get; }
+  internal string Kty { get; private set; }
 
   [JsonInclude]
+  [JsonRequired]
   [JsonPropertyName("crv")]
-  internal string Crv { get; }
+  internal string Crv { get; private set; }
 
   [JsonInclude]
+  [JsonRequired]
   [JsonPropertyName("x")]
-  internal string X { get; }
+  internal string X { get; private set; }
 
   [JsonInclude]
+  [JsonRequired]
   [JsonPropertyName("d")]
-  internal string D { get; }
+  internal string D { get; private set; }
 
   [JsonConstructor]
   internal SecretSigningKey(Guid kid, string kty, string crv, string x, string d)
   {
     Kid = kid;
-    Kty = kty;
-    Crv = crv;
-    X = x;
-    D = d;
-  }
-
-  public bool Equals(SecretSigningKey? other)
-  {
-    return other is not null
-      && Kid == other.Kid
-      && Kty == other.Kty
-      && Crv == other.Crv
-      && X == other.X
-      && D == other.D;
-  }
-
-  public override bool Equals(object? obj) => Equals(obj as SecretSigningKey);
-
-  public override int GetHashCode()
-  {
-    unchecked
-    {
-      int hash = Kid.GetHashCode();
-      hash = (hash * 31) + (Kty?.GetHashCode() ?? 0);
-      hash = (hash * 31) + (Crv?.GetHashCode() ?? 0);
-      hash = (hash * 31) + (X?.GetHashCode() ?? 0);
-      hash = (hash * 31) + (D?.GetHashCode() ?? 0);
-      return hash;
-    }
   }
 }
 
 internal sealed class PublicJwk
 {
   [JsonInclude]
+  [JsonRequired]
   [JsonPropertyName("kid")]
-  internal Guid Kid { get; }
+  internal Guid Kid { get; private set; }
 
   [JsonInclude]
+  [JsonRequired]
   [JsonPropertyName("kty")]
-  internal string Kty { get; }
+  internal string Kty { get; private set; }
 
   [JsonInclude]
+  [JsonRequired]
   [JsonPropertyName("crv")]
-  internal string Crv { get; }
+  internal string Crv { get; private set; }
 
   [JsonInclude]
+  [JsonRequired]
   [JsonPropertyName("x")]
-  internal string X { get; }
+  internal string X { get; private set; }
 
   [JsonConstructor]
   internal PublicJwk(Guid kid, string kty, string crv, string x)
   {
     Kid = kid;
-    Kty = kty;
-    Crv = crv;
-    X = x;
   }
 }
 
@@ -143,12 +117,17 @@ internal sealed class PublicJwk
 public sealed class PublicVerifyingKeySet
 {
   [JsonInclude]
+  [JsonRequired]
   [JsonPropertyName("keys")]
-  internal IReadOnlyList<PublicJwk> Keys { get; }
+  internal IReadOnlyList<PublicJwk> Keys { get; private set; }
 
   [JsonConstructor]
   internal PublicVerifyingKeySet(IReadOnlyList<PublicJwk> keys)
   {
+    if (keys is null || keys.Any(key => key is null))
+    {
+      throw new ArgumentNullException(nameof(keys));
+    }
     Keys = keys;
   }
 }
