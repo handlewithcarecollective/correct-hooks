@@ -1,0 +1,5 @@
+<Solution>
+  <Folder Name="/quickstart/">
+    <Project Path="quickstart/quickstart.csproj" />
+  </Folder>
+</Solution>
