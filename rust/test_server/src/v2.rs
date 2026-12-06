@@ -92,7 +92,7 @@ pub struct VerifyWithTimeWithVerifierRequest {
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GetPublicVerifyingKeySetFetchCountResponse {
-  pub fetch_count: usize
+  pub fetch_count: usize,
 }
 
 pub async fn main() {
@@ -251,7 +251,7 @@ async fn register_public_verifying_key_set(
       key_set: public_verifying_key_set,
       fetch_count,
       delay_millis: request.delay_millis,
-      error: request.error.is_some() && request.error.unwrap()
+      error: request.error.is_some() && request.error.unwrap(),
     };
     key_sets.insert(id, key_set);
   } else {
@@ -268,8 +268,11 @@ async fn get_public_verifying_key_set(
   State(server_state): State<Arc<ServerState>>,
   Path(id): Path<Uuid>,
 ) -> Result<Json<serde_json::Value>, StatusCode> {
-  if let Some(key_set) =
-    server_state.public_verifying_key_sets.lock().await.get_mut(&id)
+  if let Some(key_set) = server_state
+    .public_verifying_key_sets
+    .lock()
+    .await
+    .get_mut(&id)
   {
     if let Some(delay_millis) = key_set.delay_millis {
       sleep(Duration::from_millis(delay_millis)).await;
@@ -288,8 +291,11 @@ async fn get_public_verifying_key_set_fetch_count(
   State(server_state): State<Arc<ServerState>>,
   Path(id): Path<Uuid>,
 ) -> Result<Json<GetPublicVerifyingKeySetFetchCountResponse>, StatusCode> {
-  if let Some(key_set) =
-    server_state.public_verifying_key_sets.lock().await.get_mut(&id)
+  if let Some(key_set) = server_state
+    .public_verifying_key_sets
+    .lock()
+    .await
+    .get_mut(&id)
   {
     Ok(Json(GetPublicVerifyingKeySetFetchCountResponse {
       fetch_count: key_set.fetch_count,
@@ -305,7 +311,11 @@ async fn register_new_verifier(
   Json(request): Json<VerifierConfig>,
 ) -> StatusCode {
   let verifier = Verifier::new(request);
-  server_state.verifiers.lock().await.insert(id, Arc::new(verifier));
+  server_state
+    .verifiers
+    .lock()
+    .await
+    .insert(id, Arc::new(verifier));
   StatusCode::OK
 }
 
@@ -316,7 +326,13 @@ async fn verify_with_time_with_verifier(
   Json(request): Json<VerifyWithTimeWithVerifierRequest>,
 ) -> Json<ApiResponse<VerifiedData>> {
   let body = decode_base64(&request.body).unwrap();
-  let verifier = server_state.verifiers.lock().await.get(&id).unwrap().clone();
+  let verifier = server_state
+    .verifiers
+    .lock()
+    .await
+    .get(&id)
+    .unwrap()
+    .clone();
   let result = verifier
     .verify_with_time(
       VerifyArgs {

@@ -228,7 +228,9 @@ async def get_public_verifying_key_set_fetch_count(
   key_set_data = public_verifying_key_sets.get(id)
   if key_set_data is None:
     raise HTTPException(status_code=404)
-  return GetPublicVerifyingKeySetFetchCountResponse(fetch_count=key_set_data.fetch_count)
+  return GetPublicVerifyingKeySetFetchCountResponse(
+    fetch_count=key_set_data.fetch_count
+  )
 
 
 @app.post("/register_new_verifier/{id}")

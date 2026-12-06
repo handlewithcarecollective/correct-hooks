@@ -141,7 +141,10 @@ async fn verifier_concurrent_refresh_test() {
   )
   .await;
   for verify_result in &verify_results_1 {
-    assert!(verify_result.is_err(), "verification should fail while jwks fetch errors");
+    assert!(
+      verify_result.is_err(),
+      "verification should fail while jwks fetch errors"
+    );
   }
   assert_eq!(
     test_library
@@ -165,7 +168,10 @@ async fn verifier_concurrent_refresh_test() {
   .await;
   let expected_webhook_id = webhook_id.to_string();
   for verify_result in verify_results_2 {
-    assert_eq!(verify_result.unwrap().webhook_id.to_string(), expected_webhook_id);
+    assert_eq!(
+      verify_result.unwrap().webhook_id.to_string(),
+      expected_webhook_id
+    );
   }
   assert_eq!(
     test_library

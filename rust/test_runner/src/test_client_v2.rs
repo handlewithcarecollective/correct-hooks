@@ -7,7 +7,9 @@ use correct_hooks::v2::{
 };
 use reqwest::Client;
 use test_server::v2::{
-  ApiResponse, CreatePublicVerifyingKeySetRequest, GetPublicVerifyingKeySetFetchCountResponse, RegisterPublicVerifyingKeySetRequest, SignRequest, VerifyWithTimeRequest, VerifyWithTimeWithVerifierRequest,
+  ApiResponse, CreatePublicVerifyingKeySetRequest, GetPublicVerifyingKeySetFetchCountResponse,
+  RegisterPublicVerifyingKeySetRequest, SignRequest, VerifyWithTimeRequest,
+  VerifyWithTimeWithVerifierRequest,
 };
 use uuid::Uuid;
 
@@ -157,12 +159,14 @@ impl CorrectHooksTestClient {
     public_verifying_key_set_id: Uuid,
     public_verifying_key_set: Option<serde_json::Value>,
   ) {
-    self.set_public_verifying_key_set_with_params(
-      public_verifying_key_set_id, 
-      public_verifying_key_set, 
-      None, 
-      None)
-    .await;   
+    self
+      .set_public_verifying_key_set_with_params(
+        public_verifying_key_set_id,
+        public_verifying_key_set,
+        None,
+        None,
+      )
+      .await;
   }
 
   #[async_backtrace::framed]
@@ -195,7 +199,7 @@ impl CorrectHooksTestClient {
     );
   }
 
-    #[async_backtrace::framed]
+  #[async_backtrace::framed]
   pub async fn get_public_verifying_key_set_fetch_count(
     &self,
     public_verifying_key_set_id: Uuid,
@@ -210,13 +214,15 @@ impl CorrectHooksTestClient {
       .send()
       .await
       .unwrap();
-    if let Ok(body) = response.json::<GetPublicVerifyingKeySetFetchCountResponse>().await {
-      return body.fetch_count
+    if let Ok(body) = response
+      .json::<GetPublicVerifyingKeySetFetchCountResponse>()
+      .await
+    {
+      return body.fetch_count;
     } else {
       panic!("Public verifying key set not found");
     }
   }
-
 
   #[async_backtrace::framed]
   pub async fn register_new_verifier(
