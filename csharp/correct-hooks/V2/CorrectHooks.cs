@@ -46,7 +46,7 @@ public static partial class CorrectHooks
 ///
 /// Must be kept secret and should only be held by the signer.
 /// </summary>
-public sealed class SecretSigningKey : IEquatable<SecretSigningKey>
+public sealed class SecretSigningKey
 {
   [JsonInclude]
   [JsonRequired]
