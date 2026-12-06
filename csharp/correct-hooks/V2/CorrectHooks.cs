@@ -77,34 +77,44 @@ public sealed class SecretSigningKey
   internal SecretSigningKey(Guid kid, string kty, string crv, string x, string d)
   {
     Kid = kid;
-    Kty = kty;
-    Crv = crv;
-    X = x;
-    D = d;
+    Kty = kty ?? throw new ArgumentNullException(nameof(kty));
+    Crv = crv ?? throw new ArgumentNullException(nameof(crv));
+    X = x ?? throw new ArgumentNullException(nameof(x));
+    D = d ?? throw new ArgumentNullException(nameof(d));
   }
 }
 
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 internal sealed class PublicJwk
 {
   [JsonInclude]
   [JsonRequired]
   [JsonPropertyName("kid")]
-  internal required Guid Kid { get; init; }
+  internal Guid Kid { get; private set; }
 
   [JsonInclude]
   [JsonRequired]
   [JsonPropertyName("kty")]
-  internal required string Kty { get; init; }
+  internal string Kty { get; private set; }
 
   [JsonInclude]
   [JsonRequired]
   [JsonPropertyName("crv")]
-  internal required string Crv { get; init; }
+  internal string Crv { get; private set; }
 
   [JsonInclude]
   [JsonRequired]
   [JsonPropertyName("x")]
-  internal required string X { get; init; }
+  internal string X { get; private set; }
+
+  [JsonConstructor]
+  internal PublicJwk(Guid kid, string kty, string crv, string x)
+  {
+    Kid = kid;
+    Kty = kty ?? throw new ArgumentNullException(nameof(kty));
+    Crv = crv ?? throw new ArgumentNullException(nameof(crv));
+    X = x ?? throw new ArgumentNullException(nameof(x));
+  }
 }
 
 /// <summary>A set of public keys used to verify signed requests.</summary>
@@ -317,13 +327,7 @@ public static partial class CorrectHooks
         throw new CreatePublicVerifyingKeySetException(CreatePublicVerifyingKeySetErrorKind.InvalidKeyFound, e);
       }
       publicJwks.Add(
-        new PublicJwk
-        {
-          Kid = privateKey.Kid,
-          Kty = "OKP",
-          Crv = "Ed25519",
-          X = privateKey.X,
-        });
+        new PublicJwk(privateKey.Kid, "OKP", "Ed25519", privateKey.X));
     }
     return new PublicVerifyingKeySet(publicJwks);
   }
@@ -769,9 +773,18 @@ public static partial class CorrectHooks
     var parsedKeys = new List<PublicJwk>();
     foreach (JsonElement key in keys.Value.EnumerateArray())
     {
-      if (TryParsePublicJwk(key, out PublicJwk? jwk))
+      PublicJwk? jwk;
+      try
       {
-        parsedKeys.Add(jwk!);
+        jwk = JsonSerializer.Deserialize<PublicJwk>(key);
+      }
+      catch (Exception e) when (e is JsonException || e is ArgumentException)
+      {
+        continue;
+      }
+      if (jwk is not null)
+      {
+        parsedKeys.Add(jwk);
       }
     }
 
@@ -786,62 +799,6 @@ public static partial class CorrectHooks
     }
 
     return new PublicVerifyingKeySet(parsedKeys);
-  }
-
-  private static bool TryParsePublicJwk(JsonElement element, out PublicJwk? jwk)
-  {
-    jwk = null;
-    if (element.ValueKind != JsonValueKind.Object)
-    {
-      return false;
-    }
-    Guid? kid = null;
-    string? kty = null;
-    string? crv = null;
-    string? x = null;
-    int propertyCount = 0;
-    foreach (JsonProperty property in element.EnumerateObject())
-    {
-      propertyCount++;
-      if (property.Value.ValueKind != JsonValueKind.String)
-      {
-        return false;
-      }
-      string value = property.Value.GetString()!;
-      switch (property.Name)
-      {
-        case "kid":
-          if (!Guid.TryParseExact(value, "D", out Guid parsedKid))
-          {
-            return false;
-          }
-          kid = parsedKid;
-          break;
-        case "kty":
-          kty = value;
-          break;
-        case "crv":
-          crv = value;
-          break;
-        case "x":
-          x = value;
-          break;
-        default:
-          return false;
-      }
-    }
-    if (propertyCount != 4 || kid is null || kty is null || crv is null || x is null)
-    {
-      return false;
-    }
-    jwk = new PublicJwk
-    {
-      Kid = kid.Value,
-      Kty = kty,
-      Crv = crv,
-      X = x,
-    };
-    return true;
   }
 
   private static Ed25519PrivateKeyParameters DecodeSigningKey(SecretSigningKey secretSigningKey)
