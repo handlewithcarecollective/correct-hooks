@@ -565,7 +565,7 @@ public sealed class Verifier
   private async Task<PublicVerifyingKeySet> FetchJwksAsync()
   {
     using HttpResponseMessage response = await _httpClient.GetAsync(_publicVerifyingKeySetUrl).ConfigureAwait(false);
-    if ((int)response.StatusCode != 200)
+    if (response.StatusCode != System.Net.HttpStatusCode.OK)
     {
       throw new VerifyException(VerifyErrorKind.PublicVerifyingKeyRetrievalFailed);
     }
