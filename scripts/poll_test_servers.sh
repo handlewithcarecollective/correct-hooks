@@ -29,3 +29,4 @@ poll_server "typescript v1" 10301
 poll_server "typescript v2" 10302
 poll_server "java 8 v2" 10402
 poll_server "java 11 v2" 10502
+poll_server "csharp v2" 10602

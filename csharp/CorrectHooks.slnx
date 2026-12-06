@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/correct-hooks/">
+    <Project Path="correct-hooks/CorrectHooks.csproj" />
+  </Folder>
+  <Folder Name="/test-server/">
+    <Project Path="test-server/TestServer.csproj" />
+  </Folder>
+</Solution>
