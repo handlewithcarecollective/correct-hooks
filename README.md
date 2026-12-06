@@ -369,6 +369,6 @@ Correct Hooks makes webhook signing, verification, and key management easy, but 
 Reach out to [Handle with Care](https://handlewithcare.dev/#get-in-touch)! The code and infrastructure required for a well designed webhook system is actually not too complicated, but it can be time consuming to identify and design around all of the requirements for the first time and then realize you missed something and have to wedge new requirements in. If you want full control over your webhooks but don't want to reinvent the wheel, come talk to us! We're cool and can help get your team up and running with webhooks quickly.  
 
 ## Security
-If you discover a security vulnerability within Correct Hooks, please report it via [GitHub Security Advisories](https://github.com/pdiffley/correct-hooks/security/advisories/new).
+If you discover a security vulnerability within Correct Hooks, please report it via [GitHub Security Advisories](https://github.com/handlewithcarecollective/correct-hooks/security/advisories/new).
 
 All reports will be promptly addressed, and you'll be credited accordingly.

@@ -9,7 +9,7 @@
     <Description>Asymmetric signing, verification, and key management for webhooks</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageTags>webhooks;auth;asymmetric;signatures</PackageTags>
-    <RepositoryUrl>https://github.com/pdiffley/correct-hooks</RepositoryUrl>
+    <RepositoryUrl>https://github.com/handlewithcarecollective/correct-hooks</RepositoryUrl>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);CS1591</NoWarn>
   </PropertyGroup>
