@@ -688,8 +688,9 @@ public static partial class CorrectHooks
     string keyIdBase64 = EncodeBase64FromString(GuidToString(components.KeyId));
     string signedAtBase64 = EncodeBase64FromString(components.SignedAt.ToString(CultureInfo.InvariantCulture));
     string targetIdBase64 = EncodeBase64FromString(GuidToString(components.TargetId));
+    string method = components.Method;
     byte[] prefix = Encoding.UTF8.GetBytes(
-      $"{webhookIdBase64}.{keyIdBase64}.{signedAtBase64}.{targetIdBase64}.{components.Method}.");
+      $"{webhookIdBase64}.{keyIdBase64}.{signedAtBase64}.{targetIdBase64}.{method}.");
     byte[] signatureMessage = new byte[prefix.Length + components.RequestBody.Length];
     Buffer.BlockCopy(prefix, 0, signatureMessage, 0, prefix.Length);
     Buffer.BlockCopy(components.RequestBody, 0, signatureMessage, prefix.Length, components.RequestBody.Length);
