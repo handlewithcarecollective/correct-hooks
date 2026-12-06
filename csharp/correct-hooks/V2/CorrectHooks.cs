@@ -77,6 +77,10 @@ public sealed class SecretSigningKey
   internal SecretSigningKey(Guid kid, string kty, string crv, string x, string d)
   {
     Kid = kid;
+    Kty = kty;
+    Crv = crv;
+    X = x;
+    D = d;
   }
 }
 
@@ -106,6 +110,9 @@ internal sealed class PublicJwk
   internal PublicJwk(Guid kid, string kty, string crv, string x)
   {
     Kid = kid;
+    Kty = kty;
+    Crv = crv;
+    X = x;
   }
 }
 
