@@ -177,7 +177,7 @@ public enum CreatePublicVerifyingKeySetErrorKind
   InvalidKeyFound,
 }
 
-/// <summary>Errors that can be thrown from <see cref="Hooks.CreatePublicVerifyingKeySet"/>.</summary>
+/// <summary>Errors that can be thrown from <see cref="CorrectHooks.CreatePublicVerifyingKeySet"/>.</summary>
 public sealed class CreatePublicVerifyingKeySetException : Exception
 {
   public CreatePublicVerifyingKeySetErrorKind Kind { get; }
@@ -189,7 +189,7 @@ public sealed class CreatePublicVerifyingKeySetException : Exception
   }
 }
 
-/// <summary>The arguments to the <see cref="Hooks.Sign"/> function.</summary>
+/// <summary>The arguments to the <see cref="CorrectHooks.Sign"/> function.</summary>
 public sealed class SignArgs
 {
   /// <summary>
@@ -236,7 +236,7 @@ public enum SignErrorKind
   InvalidSigningKey,
 }
 
-/// <summary>Errors thrown by the <see cref="Hooks.Sign"/> function.</summary>
+/// <summary>Errors thrown by the <see cref="CorrectHooks.Sign"/> function.</summary>
 public sealed class SignException : Exception
 {
   public SignErrorKind Kind { get; }
@@ -517,7 +517,7 @@ public sealed class Verifier
   /// <exception cref="VerifyException">Any thrown error indicates that the signature could not be verified and the request should be immediately rejected with a 4xx error.</exception>
   public async Task<VerifiedData> VerifyAsync(VerifyArgs args)
   {
-    long now = Hooks.SecondsSinceUnixEpoch();
+    long now = CorrectHooks.SecondsSinceUnixEpoch();
     return await VerifyWithTimeAsync(args, now).ConfigureAwait(false);
   }
 
@@ -544,7 +544,7 @@ public sealed class Verifier
     publicVerifyingKeySet = _publicVerifyingKeySet;
     try
     {
-      return Hooks.VerifyWithTime(args, _signatureTtlSeconds, publicVerifyingKeySet.KeySet, now);
+      return CorrectHooks.VerifyWithTime(args, _signatureTtlSeconds, publicVerifyingKeySet.KeySet, now);
     }
     catch (VerifyException e) when (e.Kind == VerifyErrorKind.PublicVerifyingKeyNotFound)
     {
@@ -559,7 +559,7 @@ public sealed class Verifier
       throw new VerifyException(VerifyErrorKind.PublicVerifyingKeyRetrievalFailed, e);
     }
 
-    return Hooks.VerifyWithTime(args, _signatureTtlSeconds, _publicVerifyingKeySet.KeySet, now);
+    return CorrectHooks.VerifyWithTime(args, _signatureTtlSeconds, _publicVerifyingKeySet.KeySet, now);
   }
 
   private async Task RefreshJwksAsync(Guid oldRefreshId)
@@ -589,7 +589,7 @@ public sealed class Verifier
         throw error;
       }
 
-      _publicVerifyingKeySet = new PublicVerifyingKeySetData(keySet, Hooks.SecondsSinceUnixEpoch(), Guid.NewGuid(), null);
+      _publicVerifyingKeySet = new PublicVerifyingKeySetData(keySet, CorrectHooks.SecondsSinceUnixEpoch(), Guid.NewGuid(), null);
     }
     finally
     {
@@ -605,7 +605,7 @@ public sealed class Verifier
       throw new VerifyException(VerifyErrorKind.PublicVerifyingKeyRetrievalFailed);
     }
     string content = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
-    return Hooks.ParsePublicVerifyingKeySet(content);
+    return CorrectHooks.ParsePublicVerifyingKeySet(content);
   }
 }
 
