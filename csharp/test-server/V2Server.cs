@@ -131,12 +131,14 @@ internal static class V2Server
       byte[] body = Hooks.DecodeBase64(request.Body);
       response = Ok(
         Hooks.Sign(
-          new SignArgs(
-            Guid.Parse(request.WebhookId),
-            Guid.Parse(request.TargetId),
-            request.Method,
-            body,
-            request.SigningKey)));
+          new SignArgs
+          {
+            WebhookId = Guid.Parse(request.WebhookId),
+            TargetId = Guid.Parse(request.TargetId),
+            Method = request.Method,
+            RequestBody = body,
+            SecretSigningKey = request.SigningKey,
+          }));
     }
     catch (SignException e)
     {
@@ -164,7 +166,13 @@ internal static class V2Server
       byte[] body = Hooks.DecodeBase64(request.Body);
       response = Ok(
         Hooks.VerifyWithTime(
-          new VerifyArgs(Guid.Parse(request.TargetId), request.Method, request.CorrectHooksSignature, body),
+          new VerifyArgs
+          {
+            TargetId = Guid.Parse(request.TargetId),
+            Method = request.Method,
+            CorrectHooksSignature = request.CorrectHooksSignature,
+            RequestBody = body,
+          },
           request.SignatureTtlSeconds,
           request.PublicVerifyingKeySet,
           request.Now));
@@ -246,7 +254,13 @@ internal static class V2Server
       byte[] body = Hooks.DecodeBase64(request.Body);
       response = Ok(
         await verifier.VerifyWithTimeAsync(
-          new VerifyArgs(Guid.Parse(request.TargetId), request.Method, request.CorrectHooksSignature, body),
+          new VerifyArgs
+          {
+            TargetId = Guid.Parse(request.TargetId),
+            Method = request.Method,
+            CorrectHooksSignature = request.CorrectHooksSignature,
+            RequestBody = body,
+          },
           request.Now));
     }
     catch (VerifyException e)

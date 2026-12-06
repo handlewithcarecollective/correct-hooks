@@ -89,31 +89,22 @@ internal sealed class PublicJwk
   [JsonInclude]
   [JsonRequired]
   [JsonPropertyName("kid")]
-  internal Guid Kid { get; private set; }
+  internal required Guid Kid { get; init; }
 
   [JsonInclude]
   [JsonRequired]
   [JsonPropertyName("kty")]
-  internal string Kty { get; private set; }
+  internal required string Kty { get; init; }
 
   [JsonInclude]
   [JsonRequired]
   [JsonPropertyName("crv")]
-  internal string Crv { get; private set; }
+  internal required string Crv { get; init; }
 
   [JsonInclude]
   [JsonRequired]
   [JsonPropertyName("x")]
-  internal string X { get; private set; }
-
-  [JsonConstructor]
-  internal PublicJwk(Guid kid, string kty, string crv, string x)
-  {
-    Kid = kid;
-    Kty = kty;
-    Crv = crv;
-    X = x;
-  }
+  internal required string X { get; init; }
 }
 
 /// <summary>A set of public keys used to verify signed requests.</summary>
@@ -137,38 +128,20 @@ public sealed class PublicVerifyingKeySet
 
 internal sealed class SignatureMessageComponents
 {
-  public Guid WebhookId { get; }
-  public Guid KeyId { get; }
-  public long SignedAt { get; }
-  public Guid TargetId { get; }
-  public string Method { get; }
-  public byte[] RequestBody { get; }
-
-  public SignatureMessageComponents(Guid webhookId, Guid keyId, long signedAt, Guid targetId, string method, byte[] requestBody)
-  {
-    WebhookId = webhookId;
-    KeyId = keyId;
-    SignedAt = signedAt;
-    TargetId = targetId;
-    Method = method;
-    RequestBody = requestBody;
-  }
+  public required Guid WebhookId { get; init; }
+  public required Guid KeyId { get; init; }
+  public required long SignedAt { get; init; }
+  public required Guid TargetId { get; init; }
+  public required string Method { get; init; }
+  public required byte[] RequestBody { get; init; }
 }
 
 internal sealed class SignatureHeaderComponents
 {
-  public Guid WebhookId { get; }
-  public Guid KeyId { get; }
-  public long SignedAt { get; }
-  public byte[] Signature { get; }
-
-  public SignatureHeaderComponents(Guid webhookId, Guid keyId, long signedAt, byte[] signature)
-  {
-    WebhookId = webhookId;
-    KeyId = keyId;
-    SignedAt = signedAt;
-    Signature = signature;
-  }
+  public required Guid WebhookId { get; init; }
+  public required Guid KeyId { get; init; }
+  public required long SignedAt { get; init; }
+  public required byte[] Signature { get; init; }
 }
 
 /// <summary>The possible kinds of a <see cref="CreatePublicVerifyingKeySetException"/>.</summary>
@@ -198,7 +171,7 @@ public sealed class SignArgs
   /// This id should be unique for the event triggering the webhook, and should
   /// be reused for any delivery retries.
   /// </summary>
-  public Guid WebhookId { get; }
+  public required Guid WebhookId { get; init; }
 
   /// <summary>
   /// The target id for the webhook.
@@ -208,25 +181,16 @@ public sealed class SignArgs
   /// assigns a unique secret key to every target endpoint, except that the target id is not secret. This id must be controlled by
   /// the webhook producer and not taken as an input from the webhook consumer.
   /// </summary>
-  public Guid TargetId { get; }
+  public required Guid TargetId { get; init; }
 
   /// <summary>The HTTP method the webhook will be sent with.</summary>
-  public string Method { get; }
+  public required string Method { get; init; }
 
   /// <summary>The exact body of the webhook request as bytes.</summary>
-  public byte[] RequestBody { get; }
+  public required byte[] RequestBody { get; init; }
 
   /// <summary>The <see cref="SecretSigningKey"/> the signature will be signed with.</summary>
-  public SecretSigningKey SecretSigningKey { get; }
-
-  public SignArgs(Guid webhookId, Guid targetId, string method, byte[] requestBody, SecretSigningKey secretSigningKey)
-  {
-    WebhookId = webhookId;
-    TargetId = targetId;
-    Method = method;
-    RequestBody = requestBody;
-    SecretSigningKey = secretSigningKey;
-  }
+  public required SecretSigningKey SecretSigningKey { get; init; }
 }
 
 /// <summary>The possible kinds of a <see cref="SignException"/>.</summary>
@@ -252,24 +216,16 @@ public sealed class SignException : Exception
 public sealed class VerifyArgs
 {
   /// <summary>The target id assigned to a webhook target by the webhook producer.</summary>
-  public Guid TargetId { get; }
+  public required Guid TargetId { get; init; }
 
   /// <summary>The HTTP method the request was sent with. Can be extracted from the request.</summary>
-  public string Method { get; }
+  public required string Method { get; init; }
 
   /// <summary>The value from the request's <c>correct-hooks-signature</c> header.</summary>
-  public string CorrectHooksSignature { get; }
+  public required string CorrectHooksSignature { get; init; }
 
   /// <summary>The raw unparsed request body as bytes.</summary>
-  public byte[] RequestBody { get; }
-
-  public VerifyArgs(Guid targetId, string method, string correctHooksSignature, byte[] requestBody)
-  {
-    TargetId = targetId;
-    Method = method;
-    CorrectHooksSignature = correctHooksSignature;
-    RequestBody = requestBody;
-  }
+  public required byte[] RequestBody { get; init; }
 }
 
 /// <summary>Validated request data.</summary>
@@ -279,12 +235,7 @@ public sealed class VerifiedData
   /// The validated <c>WebhookId</c> for the request. These id's can be put in a shared cache
   /// by the webhook consumer and checked against for the highest level of replay protection.
   /// </summary>
-  public Guid WebhookId { get; }
-
-  public VerifiedData(Guid webhookId)
-  {
-    WebhookId = webhookId;
-  }
+  public required Guid WebhookId { get; init; }
 }
 
 /// <summary>The possible kinds of a <see cref="VerifyException"/>.</summary>
@@ -365,7 +316,14 @@ public static partial class CorrectHooks
       {
         throw new CreatePublicVerifyingKeySetException(CreatePublicVerifyingKeySetErrorKind.InvalidKeyFound, e);
       }
-      publicJwks.Add(new PublicJwk(privateKey.Kid, "OKP", "Ed25519", privateKey.X));
+      publicJwks.Add(
+        new PublicJwk
+        {
+          Kid = privateKey.Kid,
+          Kty = "OKP",
+          Crv = "Ed25519",
+          X = privateKey.X,
+        });
     }
     return new PublicVerifyingKeySet(publicJwks);
   }
@@ -419,14 +377,28 @@ public static partial class CorrectHooks
     }
 
     byte[] signatureMessage = ConstructSignatureMessage(
-      new SignatureMessageComponents(webhookId, keyId, signedAt, targetId, method, requestBody));
+      new SignatureMessageComponents
+      {
+        WebhookId = webhookId,
+        KeyId = keyId,
+        SignedAt = signedAt,
+        TargetId = targetId,
+        Method = method,
+        RequestBody = requestBody,
+      });
 
     var signer = new Ed25519Signer();
     signer.Init(true, signingKey);
     signer.BlockUpdate(signatureMessage, 0, signatureMessage.Length);
     byte[] signature = signer.GenerateSignature();
 
-    return EncodeSignatureHeader(new SignatureHeaderComponents(webhookId, keyId, signedAt, signature));
+    return EncodeSignatureHeader(new SignatureHeaderComponents
+    {
+      WebhookId = webhookId,
+      KeyId = keyId,
+      SignedAt = signedAt,
+      Signature = signature,
+    });
   }
 }
 
@@ -438,7 +410,7 @@ public sealed class VerifierConfig
   ///
   /// The webhook provider should give you this url.
   /// </summary>
-  public Uri PublicVerifyingKeySetUrl { get; }
+  public required Uri PublicVerifyingKeySetUrl { get; init; }
 
   /// <summary>
   /// How long a signature is considered valid. Defaults to 300 seconds (5 minutes).
@@ -446,7 +418,7 @@ public sealed class VerifierConfig
   /// In most cases, the default parameter should be used.
   /// This parameter should not be set to a value larger than 300 (may be enforced in the future).
   /// </summary>
-  public long? SignatureTtlSeconds { get; }
+  public long? SignatureTtlSeconds { get; init; }
 
   /// <summary>
   /// How long a retrieved <c>PublicVerifyingKeySet</c> can be used before it is considered stale. Defaults to 300 seconds (5 minutes).
@@ -454,14 +426,7 @@ public sealed class VerifierConfig
   /// In most cases, the default parameter should be used.
   /// This parameter should not be set to a value larger than 300 (may be enforced in the future).
   /// </summary>
-  public long? PublicVerifyingKeySetTtlSeconds { get; }
-
-  public VerifierConfig(Uri publicVerifyingKeySetUrl, long? signatureTtlSeconds = null, long? publicVerifyingKeySetTtlSeconds = null)
-  {
-    PublicVerifyingKeySetUrl = publicVerifyingKeySetUrl;
-    SignatureTtlSeconds = signatureTtlSeconds;
-    PublicVerifyingKeySetTtlSeconds = publicVerifyingKeySetTtlSeconds;
-  }
+  public long? PublicVerifyingKeySetTtlSeconds { get; init; }
 }
 
 /// <summary>
@@ -677,13 +642,15 @@ public static partial class CorrectHooks
     }
 
     byte[] signatureMessage = ConstructSignatureMessage(
-      new SignatureMessageComponents(
-        signatureComponents.WebhookId,
-        signatureComponents.KeyId,
-        signatureComponents.SignedAt,
-        targetId,
-        method,
-        requestBody));
+      new SignatureMessageComponents
+      {
+        WebhookId = signatureComponents.WebhookId,
+        KeyId = signatureComponents.KeyId,
+        SignedAt = signatureComponents.SignedAt,
+        TargetId = targetId,
+        Method = method,
+        RequestBody = requestBody,
+      });
 
     if (signatureComponents.Signature.Length != SignatureLength)
     {
@@ -708,7 +675,7 @@ public static partial class CorrectHooks
       throw new VerifyException(VerifyErrorKind.InvalidSignature);
     }
 
-    return new VerifiedData(signatureComponents.WebhookId);
+    return new VerifiedData { WebhookId = signatureComponents.WebhookId };
   }
 
   private static byte[] ConstructSignatureMessage(SignatureMessageComponents components)
@@ -766,7 +733,13 @@ public static partial class CorrectHooks
     Guid keyId = ParseGuid(DecodeBase64ToString(components[1]));
     long signedAt = long.Parse(DecodeBase64ToString(components[2]), NumberStyles.None, CultureInfo.InvariantCulture);
     byte[] signature = DecodeBase64(components[3]);
-    return new SignatureHeaderComponents(webhookId, keyId, signedAt, signature);
+    return new SignatureHeaderComponents
+    {
+      WebhookId = webhookId,
+      KeyId = keyId,
+      SignedAt = signedAt,
+      Signature = signature,
+    };
   }
 
   internal static PublicVerifyingKeySet ParsePublicVerifyingKeySet(string json)
@@ -861,7 +834,13 @@ public static partial class CorrectHooks
     {
       return false;
     }
-    jwk = new PublicJwk(kid.Value, kty, crv, x);
+    jwk = new PublicJwk
+    {
+      Kid = kid.Value,
+      Kty = kty,
+      Crv = crv,
+      X = x,
+    };
     return true;
   }
 
