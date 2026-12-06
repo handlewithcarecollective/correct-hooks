@@ -500,8 +500,8 @@ public sealed class Verifier
   public Verifier(VerifierConfig config)
   {
     _publicVerifyingKeySetUrl = config.PublicVerifyingKeySetUrl;
-    _signatureTtlSeconds = config.SignatureTtlSeconds ?? Constants.DefaultSignatureTtlSeconds;
-    _publicVerifyingKeySetTtlSeconds = config.PublicVerifyingKeySetTtlSeconds ?? Constants.DefaultPublicVerifyingKeySetTtlSeconds;
+    _signatureTtlSeconds = config.SignatureTtlSeconds ?? CorrectHooks.DefaultSignatureTtlSeconds;
+    _publicVerifyingKeySetTtlSeconds = config.PublicVerifyingKeySetTtlSeconds ?? CorrectHooks.DefaultPublicVerifyingKeySetTtlSeconds;
     _publicVerifyingKeySet = new PublicVerifyingKeySetData(
       new PublicVerifyingKeySet(Array.Empty<PublicJwk>()),
       0,
@@ -628,7 +628,7 @@ public static partial class CorrectHooks
     string? encodedSignatureComponents;
     try
     {
-      SplitVersionedHeader(correctHooksSignature).TryGetValue(Constants.SignatureVersion, out encodedSignatureComponents);
+      SplitVersionedHeader(correctHooksSignature).TryGetValue(SignatureVersion, out encodedSignatureComponents);
     }
     catch (Exception e)
     {
@@ -665,7 +665,7 @@ public static partial class CorrectHooks
     try
     {
       byte[] publicKeyBytes = DecodeBase64(verifyingKeyJwk.X);
-      if (publicKeyBytes.Length != Constants.PublicKeyLength || !Ed25519Math.ValidatePublicKeyPartial(publicKeyBytes, 0))
+      if (publicKeyBytes.Length != PublicKeyLength || !Ed25519Math.ValidatePublicKeyPartial(publicKeyBytes, 0))
       {
         throw new FormatException("invalid public key");
       }
@@ -685,7 +685,7 @@ public static partial class CorrectHooks
         method,
         requestBody));
 
-    if (signatureComponents.Signature.Length != Constants.SignatureLength)
+    if (signatureComponents.Signature.Length != SignatureLength)
     {
       throw new VerifyException(VerifyErrorKind.InvalidSignature);
     }
@@ -752,7 +752,7 @@ public static partial class CorrectHooks
     string keyIdBase64 = EncodeBase64FromString(GuidToString(components.KeyId));
     string signedAtBase64 = EncodeBase64FromString(components.SignedAt.ToString(CultureInfo.InvariantCulture));
     string signatureBase64 = EncodeBase64(components.Signature);
-    return $"{Constants.SignatureVersion},{webhookIdBase64}.{keyIdBase64}.{signedAtBase64}.{signatureBase64}";
+    return $"{SignatureVersion},{webhookIdBase64}.{keyIdBase64}.{signedAtBase64}.{signatureBase64}";
   }
 
   private static SignatureHeaderComponents DecodeSignatureHeader(string encodedSignatureComponents)
@@ -868,12 +868,12 @@ public static partial class CorrectHooks
   private static Ed25519PrivateKeyParameters DecodeSigningKey(SecretSigningKey secretSigningKey)
   {
     byte[] secretKeyBytes = DecodeBase64(secretSigningKey.D);
-    if (secretKeyBytes.Length != Constants.SecretKeyLength)
+    if (secretKeyBytes.Length != SecretKeyLength)
     {
       throw new FormatException("invalid secret key length");
     }
     byte[] publicKeyBytes = DecodeBase64(secretSigningKey.X);
-    if (publicKeyBytes.Length != Constants.PublicKeyLength)
+    if (publicKeyBytes.Length != PublicKeyLength)
     {
       throw new FormatException("invalid public key length");
     }
@@ -887,7 +887,7 @@ public static partial class CorrectHooks
 
   private static bool IsValidHttpMethod(string method)
   {
-    return Constants.ValidHttpMethods.Contains(method);
+    return ValidHttpMethods.Contains(method);
   }
 
   private static string GuidToString(Guid value)
