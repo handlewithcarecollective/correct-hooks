@@ -18,12 +18,67 @@ pub const SIGNATURE_VERSION: &'static str = "v3";
 const DEFAULT_SIGNATURE_TTL_SECONDS: u64 = 300;
 const DEFAULT_PUBLIC_VERIFYING_KEY_SET_TTL_SECONDS: u64 = 300;
 
+#[derive(Serialize, Deserialize, Clone, PartialEq)]
+struct Ed25519SigningKey {
+  kid: Uuid,
+  kty: String,
+  crv: String,
+  x: String,
+  d: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, PartialEq)]
+struct MlDsa44SigningKey {
+  kid: Uuid,
+  kty: String,
+  alg: String,
+  #[serde(rename = "pub")]
+  public: String,
+  #[serde(rename = "priv")]
+  private: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, PartialEq)]
+struct Ed448SigningKey {
+  kid: Uuid,
+  kty: String,
+  crv: String,
+  x: String,
+  d: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, PartialEq)]
+struct Es384SigningKey {
+  kid: Uuid,
+  kty: String,
+  crv: String,
+  x: String,
+  y: String,
+  d: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, PartialEq)]
+struct Es512SigningKey {
+  kid: Uuid,
+  kty: String,
+  crv: String,
+  x: String,
+  y: String,
+  d: String,
+}
+
+/// Key types that can be generated with [`generate_secret_signing_key`]
+///
+/// The key type corresponds to the algorithm [`sign`] uses to create a signature
+/// [`Verifier`] will automatically verify a signature with the appropriate algorithm
 pub enum KeyType {
   Ed25519,
   MlDsa44,
+  // ============================= OMMITTED KEY TYPES ====================================
   Ed448,
   Es384,
   Es512,
+  // =====================================================================================
 }
 
 /// A key used to sign requests.
@@ -32,24 +87,24 @@ pub enum KeyType {
 #[derive(Clone, PartialEq)]
 pub enum SecretSigningKey {
   Ed25519(Ed25519SigningKey),
-}
-
-/// A key used to sign requests.
-///
-/// Must be kept secret and should only be held by the signer.
-#[derive(Serialize, Deserialize, Clone, PartialEq)]
-pub struct Ed25519SigningKey {
-  kid: Uuid,
-  kty: String,
-  crv: String,
-  x: String,
-  d: String,
+  MlDsa44(MlDsa44SigningKey),
+  // ============================= OMMITTED KEY TYPES ====================================
+  Ed448(Ed448SigningKey),
+  Es384(Es384SigningKey),
+  Es512(Es512SigningKey),
+  // =====================================================================================
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(deny_unknown_fields)]
 enum PublicJwk {
-  Ed25519(Ed25519PublicJwk)
+  Ed25519(Ed25519PublicJwk),
+  MlDsa44(MlDsa44PublicJwk),
+  // ============================= OMMITTED KEY TYPES ====================================
+  Ed448(Ed448PublicJwk),
+  Es384(Es384PublicJwk),
+  Es512(Es512PublicJwk),
+  // =====================================================================================
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -59,6 +114,45 @@ struct Ed25519PublicJwk {
   kty: String,
   crv: String,
   x: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+struct MlDsa44PublicJwk {
+  kid: Uuid,
+  kty: String,
+  alg: String,
+  #[serde(rename = "pub")]
+  public: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+struct Ed448PublicJwk {
+  kid: Uuid,
+  kty: String,
+  crv: String,
+  x: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+struct Es384PublicJwk {
+  kid: Uuid,
+  kty: String,
+  crv: String,
+  x: String,
+  y: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+struct Es512PublicJwk {
+  kid: Uuid,
+  kty: String,
+  crv: String,
+  x: String,
+  y: String,
 }
 
 /// A set of public keys used to verify signed requests.

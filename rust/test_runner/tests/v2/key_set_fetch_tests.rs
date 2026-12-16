@@ -1,6 +1,8 @@
 use std::sync::Arc;
 
-use correct_hooks::v2::{SignArgs, VerifiedData, VerifyArgs, VerifyError, seconds_since_unix_epoch};
+use correct_hooks::v2::{
+  SignArgs, VerifiedData, VerifyArgs, VerifyError, seconds_since_unix_epoch,
+};
 use test_runner::test_client_v2::CorrectHooksTestClient;
 use uuid::Uuid;
 
