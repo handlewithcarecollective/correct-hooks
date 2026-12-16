@@ -67,46 +67,6 @@ struct Es512SigningKey {
   d: String,
 }
 
-/// Key types that can be generated with [`generate_secret_signing_key`]
-///
-/// The key type corresponds to the algorithm [`sign`] uses to create a signature
-/// [`Verifier`] will automatically verify a signature with the appropriate algorithm
-pub enum KeyType {
-  Ed25519,
-  MlDsa44,
-  // ============================= OMMITTED KEY TYPES ====================================
-  Ed448,
-  Es384,
-  Es512,
-  // =====================================================================================
-}
-
-/// A key used to sign requests.
-///
-/// Must be kept secret and should only be held by the signer.
-#[derive(Clone, PartialEq)]
-pub enum SecretSigningKey {
-  Ed25519(Ed25519SigningKey),
-  MlDsa44(MlDsa44SigningKey),
-  // ============================= OMMITTED KEY TYPES ====================================
-  Ed448(Ed448SigningKey),
-  Es384(Es384SigningKey),
-  Es512(Es512SigningKey),
-  // =====================================================================================
-}
-
-#[derive(Serialize, Deserialize, Clone, Debug)]
-#[serde(deny_unknown_fields)]
-enum PublicJwk {
-  Ed25519(Ed25519PublicJwk),
-  MlDsa44(MlDsa44PublicJwk),
-  // ============================= OMMITTED KEY TYPES ====================================
-  Ed448(Ed448PublicJwk),
-  Es384(Es384PublicJwk),
-  Es512(Es512PublicJwk),
-  // =====================================================================================
-}
-
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(deny_unknown_fields)]
 struct Ed25519PublicJwk {
@@ -155,8 +115,49 @@ struct Es512PublicJwk {
   y: String,
 }
 
-/// A set of public keys used to verify signed requests.
+/// Key types that can be generated with [`generate_secret_signing_key`]
+///
+/// The key type corresponds to the algorithm [`sign`] uses to create a signature
+/// [`Verifier`] will automatically verify a signature with the appropriate algorithm
+pub enum KeyType {
+  Ed25519,
+  MlDsa44,
+  // ============================= OMMITTED KEY TYPES ====================================
+  Ed448,
+  Es384,
+  Es512,
+  // =====================================================================================
+}
+
+/// A key used to sign requests.
+///
+/// Must be kept secret and should only be held by the signer.
+#[derive(Clone, PartialEq)]
+pub enum SecretSigningKey {
+  Ed25519(Ed25519SigningKey),
+  MlDsa44(MlDsa44SigningKey),
+  // ============================= OMMITTED KEY TYPES ====================================
+  Ed448(Ed448SigningKey),
+  Es384(Es384SigningKey),
+  Es512(Es512SigningKey),
+  // =====================================================================================
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+enum PublicJwk {
+  Ed25519(Ed25519PublicJwk),
+  MlDsa44(MlDsa44PublicJwk),
+  // ============================= OMMITTED KEY TYPES ====================================
+  Ed448(Ed448PublicJwk),
+  Es384(Es384PublicJwk),
+  Es512(Es512PublicJwk),
+  // =====================================================================================
+}
+
+
+/// A set of public keys used to verify signed requests.
+#[derive(Clone, Debug)]
 pub struct PublicVerifyingKeySet {
   keys: Vec<PublicJwk>,
 }
