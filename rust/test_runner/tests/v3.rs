@@ -1,0 +1,10 @@
+#[path = "v3/basic_workflow_tests.rs"]
+mod basic_workflow_tests;
+#[path = "v3/cross_library_tests.rs"]
+mod cross_library_tests;
+#[path = "v3/invalid_signature_tests.rs"]
+mod invalid_signature_tests;
+#[path = "v3/key_set_fetch_tests.rs"]
+mod key_set_fetch_tests;
+#[path = "v3/verifier_tests.rs"]
+mod verifier_tests;

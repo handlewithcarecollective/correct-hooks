@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use correct_hooks::v2::{SignArgs, VerifyArgs, seconds_since_unix_epoch};
+use correct_hooks::v2::{SignArgs, VerifiedData, VerifyArgs, VerifyError, seconds_since_unix_epoch};
 use test_runner::test_client_v2::CorrectHooksTestClient;
 use uuid::Uuid;
 
@@ -13,7 +13,7 @@ async fn verify_concurrently_with_verifier(
   method: &str,
   signature_header: &str,
   request_body: &[u8],
-) -> Vec<Result<correct_hooks::v2::VerifiedData, correct_hooks::v2::VerifyError>> {
+) -> Vec<Result<VerifiedData, VerifyError>> {
   let mut handles = Vec::new();
   for _ in 0..CONCURRENT_REQUESTS {
     let test_library = test_library.clone();
