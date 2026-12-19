@@ -6,7 +6,7 @@ use std::{
 
 use base64::{DecodeError, Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use ed25519_dalek::{
-  KEYPAIR_LENGTH, PUBLIC_KEY_LENGTH, SECRET_KEY_LENGTH, Signature, Signer, SigningKey, VerifyingKey,
+  KEYPAIR_LENGTH, PUBLIC_KEY_LENGTH, SECRET_KEY_LENGTH, Signature, Signer, VerifyingKey,
 };
 use reqwest::{Client, StatusCode};
 use serde::{Deserialize, Serialize};
@@ -18,108 +18,11 @@ pub const SIGNATURE_VERSION: &'static str = "v3";
 const DEFAULT_SIGNATURE_TTL_SECONDS: u64 = 300;
 const DEFAULT_PUBLIC_VERIFYING_KEY_SET_TTL_SECONDS: u64 = 300;
 
-#[derive(Serialize, Deserialize, Clone, PartialEq)]
-struct Ed25519SigningKey {
-  kid: Uuid,
-  kty: String,
-  crv: String,
-  x: String,
-  d: String,
-}
-
-#[derive(Serialize, Deserialize, Clone, PartialEq)]
-struct MlDsa44SigningKey {
-  kid: Uuid,
-  kty: String,
-  alg: String,
-  #[serde(rename = "pub")]
-  public: String,
-  #[serde(rename = "priv")]
-  private: String,
-}
-
-#[derive(Serialize, Deserialize, Clone, PartialEq)]
-struct Ed448SigningKey {
-  kid: Uuid,
-  kty: String,
-  crv: String,
-  x: String,
-  d: String,
-}
-
-#[derive(Serialize, Deserialize, Clone, PartialEq)]
-struct Es384SigningKey {
-  kid: Uuid,
-  kty: String,
-  crv: String,
-  x: String,
-  y: String,
-  d: String,
-}
-
-#[derive(Serialize, Deserialize, Clone, PartialEq)]
-struct Es512SigningKey {
-  kid: Uuid,
-  kty: String,
-  crv: String,
-  x: String,
-  y: String,
-  d: String,
-}
-
-#[derive(Serialize, Deserialize, Clone, Debug)]
-#[serde(deny_unknown_fields)]
-struct Ed25519PublicJwk {
-  kid: Uuid,
-  kty: String,
-  crv: String,
-  x: String,
-}
-
-#[derive(Serialize, Deserialize, Clone, Debug)]
-#[serde(deny_unknown_fields)]
-struct MlDsa44PublicJwk {
-  kid: Uuid,
-  kty: String,
-  alg: String,
-  #[serde(rename = "pub")]
-  public: String,
-}
-
-#[derive(Serialize, Deserialize, Clone, Debug)]
-#[serde(deny_unknown_fields)]
-struct Ed448PublicJwk {
-  kid: Uuid,
-  kty: String,
-  crv: String,
-  x: String,
-}
-
-#[derive(Serialize, Deserialize, Clone, Debug)]
-#[serde(deny_unknown_fields)]
-struct Es384PublicJwk {
-  kid: Uuid,
-  kty: String,
-  crv: String,
-  x: String,
-  y: String,
-}
-
-#[derive(Serialize, Deserialize, Clone, Debug)]
-#[serde(deny_unknown_fields)]
-struct Es512PublicJwk {
-  kid: Uuid,
-  kty: String,
-  crv: String,
-  x: String,
-  y: String,
-}
-
 /// Key types that can be generated with [`generate_secret_signing_key`]
 ///
 /// The key type corresponds to the algorithm [`sign`] uses to create a signature
 /// [`Verifier`] will automatically verify a signature with the appropriate algorithm
-pub enum KeyType {
+pub enum Algorithm {
   Ed25519,
   MlDsa44,
   // ============================= OMMITTED KEY TYPES ====================================
@@ -129,37 +32,391 @@ pub enum KeyType {
   // =====================================================================================
 }
 
-/// A key used to sign requests.
-///
-/// Must be kept secret and should only be held by the signer.
-#[derive(Clone, PartialEq)]
-pub enum SecretSigningKey {
-  Ed25519(Ed25519SigningKey),
-  MlDsa44(MlDsa44SigningKey),
-  // ============================= OMMITTED KEY TYPES ====================================
-  Ed448(Ed448SigningKey),
-  Es384(Es384SigningKey),
-  Es512(Es512SigningKey),
-  // =====================================================================================
+#[derive(Serialize, Deserialize, Clone, PartialEq)]
+struct SecretSigningJwk {
+  kid: Uuid,
+  kty: String,
+  #[serde(skip_serializing_if = "Option::is_none")]
+  crv: Option<String>,
+  #[serde(skip_serializing_if = "Option::is_none")]
+  alg: Option<String>,
+  #[serde(skip_serializing_if = "Option::is_none")]
+  x: Option<String>,
+  #[serde(skip_serializing_if = "Option::is_none")]
+  y: Option<String>,
+  #[serde(skip_serializing_if = "Option::is_none")]
+  d: Option<String>,
+  #[serde(rename = "pub", skip_serializing_if = "Option::is_none")]
+  public: Option<String>,
+  #[serde(rename = "priv", skip_serializing_if = "Option::is_none")]
+  private: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(deny_unknown_fields)]
-enum PublicJwk {
-  Ed25519(Ed25519PublicJwk),
-  MlDsa44(MlDsa44PublicJwk),
-  // ============================= OMMITTED KEY TYPES ====================================
-  Ed448(Ed448PublicJwk),
-  Es384(Es384PublicJwk),
-  Es512(Es512PublicJwk),
-  // =====================================================================================
+struct PublicVerifyingJwk {
+  kid: Uuid,
+  kty: String,
+  #[serde(skip_serializing_if = "Option::is_none")]
+  crv: Option<String>,
+  #[serde(skip_serializing_if = "Option::is_none")]
+  alg: Option<String>,
+  #[serde(skip_serializing_if = "Option::is_none")]
+  x: Option<String>,
+  #[serde(skip_serializing_if = "Option::is_none")]
+  y: Option<String>,
+  #[serde(rename = "pub", skip_serializing_if = "Option::is_none")]
+  public: Option<String>,
 }
 
+#[derive(Serialize, Deserialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+struct PublicVerifyingJwks {
+  keys: Vec<PublicVerifyingJwk>,
+}
+
+#[derive(Clone, PartialEq)]
+enum SigningKeyMulti {
+  Ed25519(ed25519_dalek::SigningKey),
+  MlDsa44(ml_dsa::SigningKey<ml_dsa::MlDsa44>),
+  Ed448(ed448_goldilocks::SigningKey),
+  Es384(p384::ecdsa::SigningKey),
+  Es512(p521::ecdsa::SigningKey),
+}
+
+/// A key used to sign requests.
+///
+/// Must be kept secret and should only be held by the signer.
+#[derive(Clone, PartialEq)]
+pub struct SecretSigningKey {
+  kid: Uuid,
+  key: SigningKeyMulti,
+}
+
+impl SecretSigningKey {
+  pub fn to_json(&self) -> String {
+    let mut jwk = SecretSigningJwk {
+      kid: self.kid,
+      kty: String::new(),
+      crv: None,
+      alg: None,
+      x: None,
+      y: None,
+      d: None,
+      public: None,
+      private: None,
+    };
+    match &self.key {
+      SigningKeyMulti::Ed25519(key) => {
+        jwk.kty = "OKP".to_string();
+        jwk.crv = Some("Ed25519".to_string());
+        jwk.x = Some(encode_base64(key.verifying_key().as_bytes()));
+        jwk.d = Some(encode_base64(key.as_bytes()));
+      }
+      SigningKeyMulti::Ed448(key) => {
+        jwk.kty = "OKP".to_string();
+        jwk.crv = Some("Ed448".to_string());
+        jwk.x = Some(encode_base64(key.verifying_key().as_bytes()));
+        jwk.d = Some(encode_base64(key.as_bytes()));
+      }
+      SigningKeyMulti::Es384(key) => {
+        let point = key.verifying_key().to_sec1_point(false);
+        jwk.kty = "EC".to_string();
+        jwk.crv = Some("P-384".to_string());
+        // Todo assert that the point is some
+        jwk.x = point.x().map(|x| encode_base64(x));
+        jwk.y = point.y().map(|y| encode_base64(y));
+        jwk.d = Some(encode_base64(&key.to_bytes()));
+      }
+      SigningKeyMulti::Es512(key) => {
+        let point = key.verifying_key().to_sec1_point(false);
+        jwk.kty = "EC".to_string();
+        jwk.crv = Some("P-521".to_string());
+        // Todo: Assert that the point is some
+        jwk.x = point.x().map(|x| encode_base64(x));
+        jwk.y = point.y().map(|y| encode_base64(y));
+        jwk.d = Some(encode_base64(&key.to_bytes()));
+      }
+      SigningKeyMulti::MlDsa44(key) => {
+        jwk.kty = "AKP".to_string();
+        jwk.alg = Some("ML-DSA-44".to_string());
+        jwk.public = Some(encode_base64(&ml_dsa::Keypair::verifying_key(key).encode()));
+        jwk.private = Some(encode_base64(&key.to_seed()));
+      }
+    }
+
+    serde_json::to_string(&jwk).unwrap()
+  }
+
+  pub fn from_json(json: &str) -> Result<SecretSigningKey, ParseSecretSigningKeyError> {
+    let jwk: SecretSigningJwk =
+      serde_json::from_str(json).map_err(|_| ParseSecretSigningKeyError::InvalidJson)?;
+    let decode = |field: &Option<String>| -> Result<Vec<u8>, ParseSecretSigningKeyError> {
+      decode_base64(
+        field
+          .as_deref()
+          .ok_or(ParseSecretSigningKeyError::InvalidKey)?,
+      )
+      .map_err(|_| ParseSecretSigningKeyError::InvalidKey)
+    };
+    let kty = jwk.kty.as_str();
+    let crv = jwk.crv.as_deref();
+    let alg = jwk.alg.as_deref();
+
+    let key = match (kty, crv, alg) {
+      ("OKP", Some("Ed25519"), None) => {
+        let d: [u8; 32] = decode(&jwk.d)?
+          .try_into()
+          .map_err(|_| ParseSecretSigningKeyError::InvalidKey)?;
+        let key = ed25519_dalek::SigningKey::from_bytes(&d);
+        if decode(&jwk.x)? != key.verifying_key().as_bytes() {
+          return Err(ParseSecretSigningKeyError::InvalidKey);
+        }
+        SigningKeyMulti::Ed25519(key)
+      }
+      ("OKP", Some("Ed448"), None) => {
+        let d = decode(&jwk.d)?;
+        let key = ed448_goldilocks::SigningKey::try_from(d.as_slice())
+          .map_err(|_| ParseSecretSigningKeyError::InvalidKey)?;
+        if decode(&jwk.x)? != key.verifying_key().as_bytes().as_slice() {
+          return Err(ParseSecretSigningKeyError::InvalidKey);
+        }
+        SigningKeyMulti::Ed448(key)
+      }
+      ("EC", Some("P-384"), None) => {
+        let d = decode(&jwk.d)?;
+        let key = p384::ecdsa::SigningKey::from_slice(&d)
+          .map_err(|_| ParseSecretSigningKeyError::InvalidKey)?;
+        let point = key.verifying_key().to_sec1_point(false);
+        if Some(decode(&jwk.x)?.as_slice()) != point.x().map(|x| &x[..])
+          || Some(decode(&jwk.y)?.as_slice()) != point.y().map(|y| &y[..])
+        {
+          return Err(ParseSecretSigningKeyError::InvalidKey);
+        }
+        SigningKeyMulti::Es384(key)
+      }
+      ("EC", Some("P-521"), None) => {
+        let d = decode(&jwk.d)?;
+        let key = p521::ecdsa::SigningKey::from_slice(&d)
+          .map_err(|_| ParseSecretSigningKeyError::InvalidKey)?;
+        let point = key.verifying_key().to_sec1_point(false);
+        if Some(decode(&jwk.x)?.as_slice()) != point.x().map(|x| &x[..])
+          || Some(decode(&jwk.y)?.as_slice()) != point.y().map(|y| &y[..])
+        {
+          return Err(ParseSecretSigningKeyError::InvalidKey);
+        }
+        SigningKeyMulti::Es512(key)
+      }
+      ("AKP", None, Some("ML-DSA-44")) => {
+        let seed = ml_dsa::Seed::try_from(decode(&jwk.private)?.as_slice())
+          .map_err(|_| ParseSecretSigningKeyError::InvalidKey)?;
+        let key = ml_dsa::SigningKey::<ml_dsa::MlDsa44>::from_seed(&seed);
+        if decode(&jwk.public)?.as_slice()
+          != ml_dsa::Keypair::verifying_key(&key).encode().as_slice()
+        {
+          return Err(ParseSecretSigningKeyError::InvalidKey);
+        }
+        SigningKeyMulti::MlDsa44(key)
+      }
+      _ => return Err(ParseSecretSigningKeyError::InvalidKey),
+    };
+
+    Ok(SecretSigningKey { kid: jwk.kid, key })
+  }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+enum VerifyingKeyMulti {
+  Ed25519(ed25519_dalek::VerifyingKey),
+  MlDsa44(ml_dsa::VerifyingKey<ml_dsa::MlDsa44>),
+  Ed448(ed448_goldilocks::VerifyingKey),
+  Es384(p384::ecdsa::VerifyingKey),
+  Es512(p521::ecdsa::VerifyingKey),
+}
+
+/// A key used to sign requests.
+///
+/// Must be kept secret and should only be held by the signer.
+#[derive(Clone, Debug, PartialEq)]
+struct PublicVerifyingKey {
+  kid: Uuid,
+  key: VerifyingKeyMulti,
+}
+
+impl PublicVerifyingKey {
+  fn to_jwk(&self) -> PublicVerifyingJwk {
+    let mut jwk = PublicVerifyingJwk {
+      kid: self.kid,
+      kty: String::new(),
+      crv: None,
+      alg: None,
+      x: None,
+      y: None,
+      public: None,
+    };
+    match &self.key {
+      VerifyingKeyMulti::Ed25519(key) => {
+        jwk.kty = "OKP".to_string();
+        jwk.crv = Some("Ed25519".to_string());
+        jwk.x = Some(encode_base64(key.as_bytes()));
+      }
+      VerifyingKeyMulti::Ed448(key) => {
+        jwk.kty = "OKP".to_string();
+        jwk.crv = Some("Ed448".to_string());
+        jwk.x = Some(encode_base64(key.as_bytes()));
+      }
+      VerifyingKeyMulti::Es384(key) => {
+        let point = key.to_sec1_point(false);
+        jwk.kty = "EC".to_string();
+        jwk.crv = Some("P-384".to_string());
+        jwk.x = point.x().map(|x| encode_base64(x));
+        jwk.y = point.y().map(|y| encode_base64(y));
+      }
+      VerifyingKeyMulti::Es512(key) => {
+        let point = key.to_sec1_point(false);
+        jwk.kty = "EC".to_string();
+        jwk.crv = Some("P-521".to_string());
+        jwk.x = point.x().map(|x| encode_base64(x));
+        jwk.y = point.y().map(|y| encode_base64(y));
+      }
+      VerifyingKeyMulti::MlDsa44(key) => {
+        jwk.kty = "AKP".to_string();
+        jwk.alg = Some("ML-DSA-44".to_string());
+        jwk.public = Some(encode_base64(&key.encode()));
+      }
+    }
+    jwk
+  }
+
+  fn from_jwk(json: serde_json::Value) -> Result<PublicVerifyingKey, ParsePublicVerifyingKeySetError> {
+    let decode = |field: &Option<String>| -> Result<Vec<u8>, ParsePublicVerifyingKeySetError> {
+      decode_base64(field.as_deref().ok_or(ParsePublicVerifyingKeySetError::InvalidKey)?)
+        .map_err(|_| ParsePublicVerifyingKeySetError::InvalidKey)
+    };
+
+    let jwk = serde_json::from_value::<PublicVerifyingJwk>(json)
+      .map_err(|_| ParsePublicVerifyingKeySetError::InvalidKey)?;
+
+    let kty = jwk.kty.as_str();
+    let crv = jwk.crv.as_deref();
+    let alg = jwk.alg.as_deref();
+
+    let key = match (kty, crv, alg) {
+      ("OKP", Some("Ed25519"), None) => {
+        let x: [u8; 32] = decode(&jwk.x)?
+          .try_into()
+          .map_err(|_| ParsePublicVerifyingKeySetError::InvalidKey)?;
+        VerifyingKeyMulti::Ed25519(
+          ed25519_dalek::VerifyingKey::from_bytes(&x)
+            .map_err(|_| ParsePublicVerifyingKeySetError::InvalidKey)?,
+        )
+      }
+      ("OKP", Some("Ed448"), None) => {
+        let x: [u8; 57] = decode(&jwk.x)?
+          .try_into()
+          .map_err(|_| ParsePublicVerifyingKeySetError::InvalidKey)?;
+        VerifyingKeyMulti::Ed448(
+          ed448_goldilocks::VerifyingKey::from_bytes(&x)
+            .map_err(|_| ParsePublicVerifyingKeySetError::InvalidKey)?,
+        )
+      }
+      ("EC", Some("P-384"), None) => {
+        let (x, y) = (decode(&jwk.x)?, decode(&jwk.y)?);
+        if x.len() != 48 || y.len() != 48 {
+          return Err(ParsePublicVerifyingKeySetError::InvalidKey);
+        }
+        let sec1 = [&[0x04][..], &x, &y].concat();
+        VerifyingKeyMulti::Es384(
+          p384::ecdsa::VerifyingKey::from_sec1_bytes(&sec1)
+            .map_err(|_| ParsePublicVerifyingKeySetError::InvalidKey)?,
+        )
+      }
+      ("EC", Some("P-521"), None) => {
+        let (x, y) = (decode(&jwk.x)?, decode(&jwk.y)?);
+        if x.len() != 66 || y.len() != 66 {
+          return Err(ParsePublicVerifyingKeySetError::InvalidKey);
+        }
+        let sec1 = [&[0x04][..], &x, &y].concat();
+        VerifyingKeyMulti::Es512(
+          p521::ecdsa::VerifyingKey::from_sec1_bytes(&sec1)
+            .map_err(|_| ParsePublicVerifyingKeySetError::InvalidKey)?,
+        )
+      }
+      ("AKP", None, Some("ML-DSA-44")) => {
+        let encoded = ml_dsa::EncodedVerifyingKey::<ml_dsa::MlDsa44>::try_from(
+          decode(&jwk.public)?.as_slice(),
+        )
+        .map_err(|_| ParsePublicVerifyingKeySetError::InvalidKey)?;
+        VerifyingKeyMulti::MlDsa44(ml_dsa::VerifyingKey::decode(&encoded))
+      }
+      _ => return Err(ParsePublicVerifyingKeySetError::InvalidKey),
+    };
+
+    Ok(PublicVerifyingKey { kid: jwk.kid, key })
+  }
+}
 
 /// A set of public keys used to verify signed requests.
 #[derive(Clone, Debug)]
 pub struct PublicVerifyingKeySet {
-  keys: Vec<PublicJwk>,
+  keys: Vec<PublicVerifyingKey>,
+}
+
+impl PublicVerifyingKeySet {
+  pub fn to_json(&self) -> String {
+    let jwks = PublicVerifyingJwks {
+      keys: self.keys.iter().map(|key| key.to_jwk()).collect(),
+    };
+    serde_json::to_string(&jwks).unwrap()
+  }
+
+  pub fn from_json(json: &str) -> Result<PublicVerifyingKeySet, ParsePublicVerifyingKeySetError> {
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct PublicVerifyingKeySetPartialParse {
+      keys: Vec<serde_json::Value>,
+    }
+
+    let partially_parsed_key_set =
+      serde_json::from_str::<PublicVerifyingKeySetPartialParse>(json)
+        .map_err(|_| ParsePublicVerifyingKeySetError::InvalidKey)?;
+
+    // Keys that have fields not in PublicVerifyingJwk or that are otherwise unsupported give 
+    // an error and are excluded.
+    let parsed_keys = partially_parsed_key_set
+      .keys
+      .into_iter()
+      .map(|jwk| PublicVerifyingKey::from_jwk(jwk))
+      .flatten()
+      .collect::<Vec<_>>();
+
+    // Duplicate key ids in a key set are not allowed
+    let mut key_ids = HashSet::new();
+    for key in parsed_keys.iter() {
+      if key_ids.contains(&key.kid) {
+        return Err(ParsePublicVerifyingKeySetError::DuplicateKeyId);
+      }
+      key_ids.insert(key.kid);
+    }
+
+    Ok(PublicVerifyingKeySet { keys: parsed_keys })
+  }
+}
+
+/// Errors that can be returned from [`PublicVerifyingKeySet::from_json`].
+#[non_exhaustive]
+#[derive(Debug, Clone, PartialEq)]
+pub enum ParsePublicVerifyingKeySetError {
+  InvalidKey,
+  DuplicateKeyId,
+}
+
+/// Errors that can be returned from [`SecretSigningKey::from_json`].
+#[non_exhaustive]
+#[derive(Debug, Clone, PartialEq)]
+pub enum ParseSecretSigningKeyError {
+  InvalidJson,
+  InvalidKey,
 }
 
 struct SignatureMessageComponents<'a> {
