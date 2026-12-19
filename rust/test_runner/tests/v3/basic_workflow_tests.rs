@@ -13,7 +13,7 @@ async fn sign_verify_test() {
   let test_server_port: u16 = std::env::var("TEST_SERVER_PORT").unwrap().parse().unwrap();
   let test_library = CorrectHooksTestClient::new(test_server_port);
 
-  let signing_key = test_library.generate_secret_signing_key().await;
+  let signing_key = test_library.generate_secret_signing_key(None).await;
   let public_key_set = test_library
     .create_public_verifying_key_set(&vec![signing_key.clone()])
     .await
@@ -62,7 +62,7 @@ async fn sign_verify_large_body_test() {
   let test_server_port: u16 = std::env::var("TEST_SERVER_PORT").unwrap().parse().unwrap();
   let test_library = CorrectHooksTestClient::new(test_server_port);
 
-  let signing_key = test_library.generate_secret_signing_key().await;
+  let signing_key = test_library.generate_secret_signing_key(None).await;
   let public_key_set = test_library
     .create_public_verifying_key_set(&vec![signing_key.clone()])
     .await
@@ -111,8 +111,8 @@ async fn multiple_public_keys_test() {
   let test_server_port: u16 = std::env::var("TEST_SERVER_PORT").unwrap().parse().unwrap();
   let test_library = CorrectHooksTestClient::new(test_server_port);
 
-  let signing_key_1 = test_library.generate_secret_signing_key().await;
-  let signing_key_2 = test_library.generate_secret_signing_key().await;
+  let signing_key_1 = test_library.generate_secret_signing_key(None).await;
+  let signing_key_2 = test_library.generate_secret_signing_key(None).await;
   let public_key_set = test_library
     .create_public_verifying_key_set(&vec![signing_key_1.clone(), signing_key_2.clone()])
     .await
@@ -191,8 +191,8 @@ async fn sign_verify_unused_versions_test() {
   let test_server_port: u16 = std::env::var("TEST_SERVER_PORT").unwrap().parse().unwrap();
   let test_library = CorrectHooksTestClient::new(test_server_port);
 
-  let signing_key = test_library.generate_secret_signing_key().await;
-  let signing_key_alt = test_library.generate_secret_signing_key().await;
+  let signing_key = test_library.generate_secret_signing_key(None).await;
+  let signing_key_alt = test_library.generate_secret_signing_key(None).await;
 
   let public_key_set = test_library
     .create_public_verifying_key_set(&vec![signing_key.clone()])
@@ -263,7 +263,7 @@ async fn sign_verify_empty_body_test() {
   let test_server_port: u16 = std::env::var("TEST_SERVER_PORT").unwrap().parse().unwrap();
   let test_library = CorrectHooksTestClient::new(test_server_port);
 
-  let signing_key = test_library.generate_secret_signing_key().await;
+  let signing_key = test_library.generate_secret_signing_key(None).await;
   let public_key_set = test_library
     .create_public_verifying_key_set(&vec![signing_key.clone()])
     .await

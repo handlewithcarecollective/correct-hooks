@@ -16,7 +16,7 @@ async fn generate_key_test() {
   let test_server_port: u16 = std::env::var("TEST_SERVER_PORT").unwrap().parse().unwrap();
   let test_library = CorrectHooksTestClient::new(test_server_port);
 
-  let signing_key = test_library.generate_secret_signing_key().await;
+  let signing_key = test_library.generate_secret_signing_key(None).await;
   let public_key_set = create_public_verifying_key_set(&vec![signing_key.clone()]).unwrap();
 
   let signature_header = sign(SignArgs {
@@ -58,7 +58,7 @@ async fn create_public_verifying_key_set_test() {
   let test_server_port: u16 = std::env::var("TEST_SERVER_PORT").unwrap().parse().unwrap();
   let test_library = CorrectHooksTestClient::new(test_server_port);
 
-  let signing_key = generate_secret_signing_key();
+  let signing_key = generate_secret_signing_key(None);
   let public_key_set = test_library
     .create_public_verifying_key_set(&vec![signing_key.clone()])
     .await
@@ -107,7 +107,7 @@ async fn sign_webhook_test() {
   let test_server_port: u16 = std::env::var("TEST_SERVER_PORT").unwrap().parse().unwrap();
   let test_library = CorrectHooksTestClient::new(test_server_port);
 
-  let signing_key = generate_secret_signing_key();
+  let signing_key = generate_secret_signing_key(None);
   let public_key_set = create_public_verifying_key_set(&vec![signing_key.clone()]).unwrap();
 
   let signature_header = test_library
@@ -155,7 +155,7 @@ async fn verify_webhook_test() {
   let test_server_port: u16 = std::env::var("TEST_SERVER_PORT").unwrap().parse().unwrap();
   let test_library = CorrectHooksTestClient::new(test_server_port);
 
-  let signing_key = generate_secret_signing_key();
+  let signing_key = generate_secret_signing_key(None);
   let public_key_set = create_public_verifying_key_set(&vec![signing_key.clone()]).unwrap();
 
   let signature_header = sign(SignArgs {
@@ -204,7 +204,7 @@ async fn identical_signature_test() {
   let test_server_port: u16 = std::env::var("TEST_SERVER_PORT").unwrap().parse().unwrap();
   let test_library = CorrectHooksTestClient::new(test_server_port);
 
-  let signing_key = generate_secret_signing_key();
+  let signing_key = generate_secret_signing_key(None);
 
   let signature_header_base = sign(SignArgs {
     webhook_id,

@@ -17,7 +17,7 @@ async fn invalid_target_id_test() {
   let test_server_port: u16 = std::env::var("TEST_SERVER_PORT").unwrap().parse().unwrap();
   let test_library = CorrectHooksTestClient::new(test_server_port);
 
-  let signing_key = test_library.generate_secret_signing_key().await;
+  let signing_key = test_library.generate_secret_signing_key(None).await;
   let public_key_set = test_library
     .create_public_verifying_key_set(&vec![signing_key.clone()])
     .await
@@ -66,7 +66,7 @@ async fn invalid_method_test() {
   let test_server_port: u16 = std::env::var("TEST_SERVER_PORT").unwrap().parse().unwrap();
   let test_library = CorrectHooksTestClient::new(test_server_port);
 
-  let signing_key = test_library.generate_secret_signing_key().await;
+  let signing_key = test_library.generate_secret_signing_key(None).await;
   let public_key_set = test_library
     .create_public_verifying_key_set(&vec![signing_key.clone()])
     .await
@@ -114,7 +114,7 @@ async fn expired_signature_test() {
   let test_server_port: u16 = std::env::var("TEST_SERVER_PORT").unwrap().parse().unwrap();
   let test_library = CorrectHooksTestClient::new(test_server_port);
 
-  let signing_key = test_library.generate_secret_signing_key().await;
+  let signing_key = test_library.generate_secret_signing_key(None).await;
   let public_key_set = test_library
     .create_public_verifying_key_set(&vec![signing_key.clone()])
     .await
@@ -162,7 +162,7 @@ async fn in_the_future_signature_test() {
   let test_server_port: u16 = std::env::var("TEST_SERVER_PORT").unwrap().parse().unwrap();
   let test_library = CorrectHooksTestClient::new(test_server_port);
 
-  let signing_key = test_library.generate_secret_signing_key().await;
+  let signing_key = test_library.generate_secret_signing_key(None).await;
   let public_key_set = test_library
     .create_public_verifying_key_set(&vec![signing_key.clone()])
     .await
@@ -210,7 +210,7 @@ async fn invalid_signature_components_webhook_id_test() {
   let test_server_port: u16 = std::env::var("TEST_SERVER_PORT").unwrap().parse().unwrap();
   let test_library = CorrectHooksTestClient::new(test_server_port);
 
-  let signing_key = test_library.generate_secret_signing_key().await;
+  let signing_key = test_library.generate_secret_signing_key(None).await;
   let public_key_set = test_library
     .create_public_verifying_key_set(&vec![signing_key.clone()])
     .await
@@ -267,7 +267,7 @@ async fn invalid_signature_components_signed_at_test() {
   let test_server_port: u16 = std::env::var("TEST_SERVER_PORT").unwrap().parse().unwrap();
   let test_library = CorrectHooksTestClient::new(test_server_port);
 
-  let signing_key = test_library.generate_secret_signing_key().await;
+  let signing_key = test_library.generate_secret_signing_key(None).await;
   let public_key_set = test_library
     .create_public_verifying_key_set(&vec![signing_key.clone()])
     .await
@@ -324,9 +324,9 @@ async fn invalid_public_key_test() {
   let test_server_port: u16 = std::env::var("TEST_SERVER_PORT").unwrap().parse().unwrap();
   let test_library = CorrectHooksTestClient::new(test_server_port);
 
-  let signing_key_1 = test_library.generate_secret_signing_key().await;
-  let signing_key_1_value = serde_json::to_value(&signing_key_1).unwrap();
-  let signing_key_2 = test_library.generate_secret_signing_key().await;
+  let signing_key_1 = test_library.generate_secret_signing_key(None).await;
+  let signing_key_1_value = serde_json::to_value(&signing_key_1.to_json()).unwrap();
+  let signing_key_2 = test_library.generate_secret_signing_key(None).await;
   let mut signing_key_2_value = serde_json::to_value(&signing_key_2).unwrap();
   signing_key_2_value["kid"] = signing_key_1_value["kid"].clone();
   let signing_key_2 = serde_json::from_value::<SecretSigningKey>(signing_key_2_value).unwrap();
@@ -377,7 +377,7 @@ async fn missing_public_key_test() {
   let test_server_port: u16 = std::env::var("TEST_SERVER_PORT").unwrap().parse().unwrap();
   let test_library = CorrectHooksTestClient::new(test_server_port);
 
-  let signing_key = test_library.generate_secret_signing_key().await;
+  let signing_key = test_library.generate_secret_signing_key(None).await;
   let public_key_set = test_library
     .create_public_verifying_key_set(&vec![signing_key.clone()])
     .await
@@ -433,7 +433,7 @@ async fn invalid_sign_args_method_test() {
   let test_server_port: u16 = std::env::var("TEST_SERVER_PORT").unwrap().parse().unwrap();
   let test_library = CorrectHooksTestClient::new(test_server_port);
 
-  let signing_key = test_library.generate_secret_signing_key().await;
+  let signing_key = test_library.generate_secret_signing_key(None).await;
 
   let sign_result = test_library
     .sign(SignArgs {
@@ -459,7 +459,7 @@ async fn invalid_sign_args_method_lower_case_test() {
   let test_server_port: u16 = std::env::var("TEST_SERVER_PORT").unwrap().parse().unwrap();
   let test_library = CorrectHooksTestClient::new(test_server_port);
 
-  let signing_key = test_library.generate_secret_signing_key().await;
+  let signing_key = test_library.generate_secret_signing_key(None).await;
 
   let sign_result = test_library
     .sign(SignArgs {
@@ -485,7 +485,7 @@ async fn invalid_sign_args_target_id_not_v4_test() {
   let test_server_port: u16 = std::env::var("TEST_SERVER_PORT").unwrap().parse().unwrap();
   let test_library = CorrectHooksTestClient::new(test_server_port);
 
-  let signing_key = test_library.generate_secret_signing_key().await;
+  let signing_key = test_library.generate_secret_signing_key(None).await;
 
   let sign_result = test_library
     .sign(SignArgs {
@@ -512,7 +512,7 @@ async fn duplicate_header_version_test() {
   let test_server_port: u16 = std::env::var("TEST_SERVER_PORT").unwrap().parse().unwrap();
   let test_library = CorrectHooksTestClient::new(test_server_port);
 
-  let signing_key = test_library.generate_secret_signing_key().await;
+  let signing_key = test_library.generate_secret_signing_key(None).await;
   let public_key_set = test_library
     .create_public_verifying_key_set(&vec![signing_key.clone()])
     .await

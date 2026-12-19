@@ -19,6 +19,7 @@ const DEFAULT_PUBLIC_VERIFYING_KEY_SET_TTL_SECONDS: u64 = 300;
 ///
 /// The key type corresponds to the algorithm [`sign`] uses to create a signature
 /// [`Verifier`] will automatically verify a signature with the appropriate algorithm
+#[derive(Serialize, Deserialize, Clone, Debug)]
 pub enum Algorithm {
   Ed25519,
   MlDsa44,

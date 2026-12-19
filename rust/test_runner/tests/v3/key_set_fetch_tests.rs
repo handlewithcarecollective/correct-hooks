@@ -63,7 +63,7 @@ async fn verifier_concurrent_refresh_test() {
     .await;
 
   // do an initial sign an validate to load the jwks into the verifier
-  let signing_key_1 = test_library.generate_secret_signing_key().await;
+  let signing_key_1 = test_library.generate_secret_signing_key(None).await;
   let public_key_set_1 = test_library
     .create_public_verifying_key_set(&vec![signing_key_1.clone()])
     .await
@@ -106,7 +106,7 @@ async fn verifier_concurrent_refresh_test() {
 
   // Set the key set endpoing to delay 100ms and return an error. Force a refresh by using a new signing key.
   // Trigger multiple verifies
-  let signing_key_2 = test_library.generate_secret_signing_key().await;
+  let signing_key_2 = test_library.generate_secret_signing_key(None).await;
   let public_key_set_2 = serde_json::to_value(
     test_library
       .create_public_verifying_key_set(&vec![signing_key_2.clone()])

@@ -20,7 +20,7 @@ async fn verifier_key_id_not_found_refresh_test() {
     .register_new_verifier(verifier_id, public_key_set_id, None, None)
     .await;
 
-  let signing_key_1 = test_library.generate_secret_signing_key().await;
+  let signing_key_1 = test_library.generate_secret_signing_key(None).await;
   let public_key_set_1 = test_library
     .create_public_verifying_key_set(&vec![signing_key_1.clone()])
     .await
@@ -64,7 +64,7 @@ async fn verifier_key_id_not_found_refresh_test() {
     signature_components_1.webhook_id
   );
 
-  let signing_key_2 = test_library.generate_secret_signing_key().await;
+  let signing_key_2 = test_library.generate_secret_signing_key(None).await;
   let public_key_set_2 = test_library
     .create_public_verifying_key_set(&vec![signing_key_2.clone()])
     .await
@@ -132,7 +132,7 @@ async fn verifier_key_set_ttl_refresh_test() {
     )
     .await;
 
-  let signing_key_1 = test_library.generate_secret_signing_key().await;
+  let signing_key_1 = test_library.generate_secret_signing_key(None).await;
   let public_key_set_1 = test_library
     .create_public_verifying_key_set(&vec![signing_key_1.clone()])
     .await
@@ -176,7 +176,7 @@ async fn verifier_key_set_ttl_refresh_test() {
     signature_components_1.webhook_id
   );
 
-  let signing_key_2 = test_library.generate_secret_signing_key().await;
+  let signing_key_2 = test_library.generate_secret_signing_key(None).await;
   let public_key_set_2 = test_library
     .create_public_verifying_key_set(&vec![signing_key_2.clone()])
     .await
@@ -240,7 +240,7 @@ async fn verifier_key_set_ttl_soft_test() {
     )
     .await;
 
-  let signing_key_1 = test_library.generate_secret_signing_key().await;
+  let signing_key_1 = test_library.generate_secret_signing_key(None).await;
   let public_key_set_1 = test_library
     .create_public_verifying_key_set(&vec![signing_key_1.clone()])
     .await
@@ -338,7 +338,7 @@ async fn verifier_public_key_set_secret_field_test() {
     .register_new_verifier(verifier_id, public_key_set_id, None, None)
     .await;
 
-  let signing_key_1 = test_library.generate_secret_signing_key().await;
+  let signing_key_1 = test_library.generate_secret_signing_key(None).await;
   let public_key_set_1 = test_library
     .create_public_verifying_key_set(&vec![signing_key_1.clone()])
     .await
@@ -409,7 +409,7 @@ async fn verifier_public_key_set_extra_field_test() {
     .register_new_verifier(verifier_id, public_key_set_id, None, None)
     .await;
 
-  let signing_key_1 = test_library.generate_secret_signing_key().await;
+  let signing_key_1 = test_library.generate_secret_signing_key(None).await;
   let public_key_set_1 = test_library
     .create_public_verifying_key_set(&vec![signing_key_1.clone()])
     .await

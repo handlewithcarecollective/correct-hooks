@@ -1,15 +1,13 @@
 use std::time::Duration;
 
-use correct_hooks::v3::{
+use correct_hooks::{Algorithm, v3::{
   CreatePublicVerifyingKeySetError, PublicVerifyingKeySet, SIGNATURE_VERSION, SecretSigningKey,
   SignArgs, SignError, SignatureHeaderComponents, VerifiedData, VerifierConfig, VerifyArgs,
   VerifyError, decode_signature_header, encode_base64, split_versioned_header,
-};
+}};
 use reqwest::Client;
 use test_server::v3::{
-  ApiResponse, CreatePublicVerifyingKeySetRequest, GetPublicVerifyingKeySetFetchCountResponse,
-  RegisterPublicVerifyingKeySetRequest, SignRequest, VerifyWithTimeRequest,
-  VerifyWithTimeWithVerifierRequest,
+  ApiResponse, CreatePublicVerifyingKeySetRequest, GenerateSecretSigningKeyRequest, GetPublicVerifyingKeySetFetchCountResponse, RegisterPublicVerifyingKeySetRequest, SignRequest, VerifyWithTimeRequest, VerifyWithTimeWithVerifierRequest,
 };
 use uuid::Uuid;
 
@@ -41,20 +39,24 @@ impl CorrectHooksTestClient {
   }
 
   #[async_backtrace::framed]
-  pub async fn generate_secret_signing_key(&self) -> SecretSigningKey {
-    self
+  pub async fn generate_secret_signing_key(&self, algorithm: Option<Algorithm>) -> SecretSigningKey {
+    let key_json = self
       .http_client
       .post(format!(
         "http://localhost:{}/generate_secret_signing_key",
         self.test_server_port
       ))
+      .json(&GenerateSecretSigningKeyRequest {
+        algorithm
+      })
       .timeout(Duration::from_secs(2))
       .send()
       .await
       .unwrap()
-      .json()
+      .text()
       .await
-      .unwrap()
+      .unwrap();
+    SecretSigningKey::from_json(&key_json).unwrap()
   }
 
   #[async_backtrace::framed]
@@ -62,7 +64,7 @@ impl CorrectHooksTestClient {
     &self,
     secret_signing_keys: &[SecretSigningKey],
   ) -> Result<PublicVerifyingKeySet, CreatePublicVerifyingKeySetError> {
-    let response: ApiResponse<PublicVerifyingKeySet> = self
+    let response: ApiResponse<String> = self
       .http_client
       .post(format!(
         "http://localhost:{}/create_public_verifying_key_set",
@@ -70,7 +72,7 @@ impl CorrectHooksTestClient {
       ))
       .timeout(Duration::from_secs(2))
       .json(&CreatePublicVerifyingKeySetRequest {
-        keys: secret_signing_keys.iter().cloned().collect(),
+        keys: secret_signing_keys.iter().map(|x| x.to_json()).collect(),
       })
       .send()
       .await
@@ -85,7 +87,8 @@ impl CorrectHooksTestClient {
       };
       return Err(error);
     }
-    Ok(response.output.unwrap())
+    let jwks = PublicVerifyingKeySet::from_json(&response.output.unwrap()).unwrap();
+    Ok(jwks)
   }
 
   #[async_backtrace::framed]
@@ -99,7 +102,7 @@ impl CorrectHooksTestClient {
         target_id: args.target_id.to_string(),
         method: args.method.to_string(),
         body: encode_base64(args.request_body),
-        signing_key: args.secret_signing_key.clone(),
+        signing_key: args.secret_signing_key.to_json(),
       })
       .send()
       .await
@@ -139,7 +142,7 @@ impl CorrectHooksTestClient {
         correct_hooks_signature: args.correct_hooks_signature.to_string(),
         body: encode_base64(args.request_body),
         signature_ttl_seconds,
-        public_verifying_key_set: public_verifying_key_set.clone(),
+        public_verifying_key_set: public_verifying_key_set.to_json(),
         now,
       })
       .send()
@@ -157,7 +160,7 @@ impl CorrectHooksTestClient {
   pub async fn set_public_verifying_key_set(
     &self,
     public_verifying_key_set_id: Uuid,
-    public_verifying_key_set: Option<serde_json::Value>,
+    public_verifying_key_set: Option<String>,
   ) {
     self
       .set_public_verifying_key_set_with_params(
@@ -173,7 +176,7 @@ impl CorrectHooksTestClient {
   pub async fn set_public_verifying_key_set_with_params(
     &self,
     public_verifying_key_set_id: Uuid,
-    public_verifying_key_set: Option<serde_json::Value>,
+    public_verifying_key_set: Option<String>,
     delay_millis: Option<u64>,
     error: Option<bool>,
   ) {
@@ -185,7 +188,7 @@ impl CorrectHooksTestClient {
       ))
       .timeout(Duration::from_secs(2))
       .json(&RegisterPublicVerifyingKeySetRequest {
-        public_verifying_key_set: public_verifying_key_set.clone(),
+        public_verifying_key_set,
         delay_millis,
         error,
       })
