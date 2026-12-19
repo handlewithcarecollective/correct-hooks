@@ -5,9 +5,6 @@ use std::{
 };
 
 use base64::{DecodeError, Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
-use ed25519_dalek::{
-  KEYPAIR_LENGTH, PUBLIC_KEY_LENGTH, SECRET_KEY_LENGTH, Signature, Signer, VerifyingKey,
-};
 use reqwest::{Client, StatusCode};
 use serde::{Deserialize, Serialize};
 use url::Url;
@@ -123,7 +120,6 @@ impl SecretSigningKey {
         let point = key.verifying_key().to_sec1_point(false);
         jwk.kty = "EC".to_string();
         jwk.crv = Some("P-384".to_string());
-        // Todo assert that the point is some
         jwk.x = point.x().map(|x| encode_base64(x));
         jwk.y = point.y().map(|y| encode_base64(y));
         jwk.d = Some(encode_base64(&key.to_bytes()));
@@ -132,7 +128,6 @@ impl SecretSigningKey {
         let point = key.verifying_key().to_sec1_point(false);
         jwk.kty = "EC".to_string();
         jwk.crv = Some("P-521".to_string());
-        // Todo: Assert that the point is some
         jwk.x = point.x().map(|x| encode_base64(x));
         jwk.y = point.y().map(|y| encode_base64(y));
         jwk.d = Some(encode_base64(&key.to_bytes()));
@@ -583,6 +578,30 @@ pub fn create_public_verifying_key_set(
   Ok(PublicVerifyingKeySet { keys })
 }
 
+fn sign_message(secret_signing_key: &SecretSigningKey, signature_message: &[u8]) -> Vec<u8> {
+  use ml_dsa::signature::{SignatureEncoding as _, Signer as _};
+
+  match &secret_signing_key.key {
+    SigningKeyMulti::Ed25519(key) => {
+      let signature: ed25519_dalek::Signature = key.sign(signature_message);
+      signature.to_bytes().to_vec()
+    }
+    SigningKeyMulti::MlDsa44(key) => {
+      let signature: ml_dsa::Signature<ml_dsa::MlDsa44> = key.sign(signature_message);
+      signature.to_bytes().to_vec()
+    }
+    SigningKeyMulti::Ed448(key) => key.sign_raw(signature_message).to_bytes().to_vec(),
+    SigningKeyMulti::Es384(key) => {
+      let signature: p384::ecdsa::Signature = key.sign(signature_message);
+      signature.to_bytes().to_vec()
+    }
+    SigningKeyMulti::Es512(key) => {
+      let signature: p521::ecdsa::Signature = key.sign(signature_message);
+      signature.to_bytes().to_vec()
+    }
+  }
+}
+
 /// Returns the signature for a webhook request.
 ///
 /// You must set the request header `correct-hooks-signature` to the returned value.
@@ -625,19 +644,16 @@ pub fn sign(args: SignArgs<'_>) -> Result<String, SignError> {
     request_body,
   });
 
-  
-  let signature = signing_key.sign(&signature_message);
+  let signature = sign_message(secret_signing_key, &signature_message);
 
   let signature_header = encode_signature_header(SignatureHeaderComponents {
     webhook_id,
     key_id,
     signed_at,
-    signature: signature.to_bytes().into_iter().collect(),
+    signature,
   });
   Ok(signature_header)
 }
-
-
 
 /// Arguments for creating a [`Verifier`].
 #[derive(Serialize, Deserialize, Clone)]
@@ -686,7 +702,6 @@ pub struct Verifier {
   http_client: Client,
 }
 
-// Todo: Add an alternate constructor for the verifier that takes a jwks directly for testing.
 impl Verifier {
   /// Create a new [`Verifier`].
   pub fn new(config: VerifierConfig) -> Verifier {
@@ -814,11 +829,11 @@ impl Verifier {
       return Err(VerifyError::PublicVerifyingKeyRetrievalFailed);
     }
     let key_set_json = response
-      .json::<serde_json::Value>()
+      .text()
       .await
       .map_err(|_| VerifyError::PublicVerifyingKeyRetrievalFailed)?;
 
-    let key_set = parse_public_verifying_key_set(key_set_json)
+    let key_set = PublicVerifyingKeySet::from_json(&key_set_json)
       .map_err(|_| VerifyError::PublicVerifyingKeyRetrievalFailed)?;
 
     Ok(key_set)
@@ -855,20 +870,11 @@ pub fn verify_with_time(
     return Err(VerifyError::InvalidSignature);
   }
 
-  let verifying_key_jwk = public_verifying_key_set
+  let verifying_key = public_verifying_key_set
     .keys
     .iter()
     .find(|x| x.kid == signature_components.key_id)
     .ok_or(VerifyError::PublicVerifyingKeyNotFound)?;
-  let public_key_bytes =
-    decode_base64(&verifying_key_jwk.x).map_err(|_| VerifyError::InvalidPublicVerifyingKey)?;
-  if public_key_bytes.len() != PUBLIC_KEY_LENGTH {
-    return Err(VerifyError::InvalidPublicVerifyingKey);
-  };
-  let mut verifying_key_bytes = [0u8; PUBLIC_KEY_LENGTH];
-  verifying_key_bytes[0..PUBLIC_KEY_LENGTH].copy_from_slice(&public_key_bytes);
-  let verifying_key = VerifyingKey::from_bytes(&verifying_key_bytes)
-    .map_err(|_| VerifyError::InvalidPublicVerifyingKey)?;
 
   let signature_message = construct_signature_message(SignatureMessageComponents {
     webhook_id: signature_components.webhook_id,
@@ -879,12 +885,7 @@ pub fn verify_with_time(
     request_body,
   });
 
-  let signature = Signature::from_slice(&signature_components.signature)
-    .map_err(|_| VerifyError::InvalidSignature)?;
-
-  let signature_is_valid = verifying_key
-    .verify_strict(&signature_message, &signature)
-    .is_ok();
+  let signature_is_valid = verify_message(verifying_key, &signature_message, &signature_components.signature);
   if !signature_is_valid {
     return Err(VerifyError::InvalidSignature);
   }
@@ -892,6 +893,27 @@ pub fn verify_with_time(
   Ok(VerifiedData {
     webhook_id: signature_components.webhook_id,
   })
+}
+
+fn verify_message(
+  public_verifying_key: &PublicVerifyingKey,
+  signature_message: &[u8],
+  signature: &[u8],
+) -> bool {
+  use ml_dsa::signature::Verifier as _;
+
+  match &public_verifying_key.key {
+    VerifyingKeyMulti::Ed25519(key) => ed25519_dalek::Signature::from_slice(signature)
+      .is_ok_and(|signature| key.verify_strict(signature_message, &signature).is_ok()),
+    VerifyingKeyMulti::MlDsa44(key) => ml_dsa::Signature::<ml_dsa::MlDsa44>::try_from(signature)
+      .is_ok_and(|signature| key.verify(signature_message, &signature).is_ok()),
+    VerifyingKeyMulti::Ed448(key) => ed448_goldilocks::Signature::from_slice(signature)
+      .is_ok_and(|signature| key.verify_raw(&signature, signature_message).is_ok()),
+    VerifyingKeyMulti::Es384(key) => p384::ecdsa::Signature::from_slice(signature)
+      .is_ok_and(|signature| key.verify(signature_message, &signature).is_ok()),
+    VerifyingKeyMulti::Es512(key) => p521::ecdsa::Signature::from_slice(signature)
+      .is_ok_and(|signature| key.verify(signature_message, &signature).is_ok()),
+  }
 }
 
 fn construct_signature_message(components: SignatureMessageComponents) -> Vec<u8> {
@@ -967,38 +989,6 @@ pub fn decode_signature_header(
   });
 
   result
-}
-
-fn parse_public_verifying_key_set(
-  json_key_set: serde_json::Value,
-) -> Result<PublicVerifyingKeySet, String> {
-  #[derive(Deserialize)]
-  #[serde(deny_unknown_fields)]
-  struct PublicVerifyingKeySetPartialParse {
-    keys: Vec<serde_json::Value>,
-  }
-  let partially_parsed_key_set =
-    serde_json::from_value::<PublicVerifyingKeySetPartialParse>(json_key_set)
-      .map_err(|_| "key set parse failed".to_owned())?;
-
-  // Keys that are not an exact match for PublicJwk fields give an error and are excluded.
-  let parsed_keys = partially_parsed_key_set
-    .keys
-    .into_iter()
-    .map(|jwk| serde_json::from_value::<PublicJwk>(jwk))
-    .flatten()
-    .collect::<Vec<_>>();
-
-  // Duplicate key ids in a key set are not allowed
-  let mut key_ids = HashSet::new();
-  for key in parsed_keys.iter() {
-    if key_ids.contains(&key.kid) {
-      return Err("found duplicate key id".to_owned());
-    }
-    key_ids.insert(key.kid);
-  }
-
-  Ok(PublicVerifyingKeySet { keys: parsed_keys })
 }
 
 fn is_valid_http_method(method: &str) -> bool {
