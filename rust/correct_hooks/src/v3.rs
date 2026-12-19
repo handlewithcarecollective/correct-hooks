@@ -159,70 +159,88 @@ impl SecretSigningKey {
       )
       .map_err(|_| ParseSecretSigningKeyError::InvalidKey)
     };
+    let public_jwk = serde_json::to_value(PublicVerifyingJwk {
+      kid: jwk.kid,
+      kty: jwk.kty.clone(),
+      crv: jwk.crv.clone(),
+      alg: jwk.alg.clone(),
+      x: jwk.x.clone(),
+      y: jwk.y.clone(),
+      public: jwk.public.clone(),
+    })
+    .map_err(|_| ParseSecretSigningKeyError::InvalidKey)?;
+    let claimed_verifying_key = PublicVerifyingKey::from_jwk(public_jwk)
+      .map_err(|_| ParseSecretSigningKeyError::InvalidKey)?;
+
     let kty = jwk.kty.as_str();
     let crv = jwk.crv.as_deref();
     let alg = jwk.alg.as_deref();
 
-    let key = match (kty, crv, alg) {
-      ("OKP", Some("Ed25519"), None) => {
-        let d: [u8; 32] = decode(&jwk.d)?
-          .try_into()
-          .map_err(|_| ParseSecretSigningKeyError::InvalidKey)?;
-        let key = ed25519_dalek::SigningKey::from_bytes(&d);
-        if decode(&jwk.x)? != key.verifying_key().as_bytes() {
-          return Err(ParseSecretSigningKeyError::InvalidKey);
-        }
-        SigningKeyMulti::Ed25519(key)
+    let key: SigningKeyMulti;
+    if kty == "OKP" && crv == Some("Ed25519") && alg.is_none() {
+      let d: [u8; 32] = decode(&jwk.d)?
+        .try_into()
+        .map_err(|_| ParseSecretSigningKeyError::InvalidKey)?;
+      let signing_key = ed25519_dalek::SigningKey::from_bytes(&d);
+      if VerifyingKeyMulti::Ed25519(signing_key.verifying_key()) != claimed_verifying_key.key {
+        return Err(ParseSecretSigningKeyError::InvalidKey);
       }
-      ("OKP", Some("Ed448"), None) => {
-        let d = decode(&jwk.d)?;
-        let key = ed448_goldilocks::SigningKey::try_from(d.as_slice())
-          .map_err(|_| ParseSecretSigningKeyError::InvalidKey)?;
-        if decode(&jwk.x)? != key.verifying_key().as_bytes().as_slice() {
-          return Err(ParseSecretSigningKeyError::InvalidKey);
-        }
-        SigningKeyMulti::Ed448(key)
+      key = SigningKeyMulti::Ed25519(signing_key);
+    } else if kty == "OKP" && crv == Some("Ed448") && alg.is_none() {
+      let d = decode(&jwk.d)?;
+      let signing_key = ed448_goldilocks::SigningKey::try_from(d.as_slice())
+        .map_err(|_| ParseSecretSigningKeyError::InvalidKey)?;
+      if VerifyingKeyMulti::Ed448(signing_key.verifying_key()) != claimed_verifying_key.key {
+        return Err(ParseSecretSigningKeyError::InvalidKey);
       }
-      ("EC", Some("P-384"), None) => {
-        let d = decode(&jwk.d)?;
-        let key = p384::ecdsa::SigningKey::from_slice(&d)
-          .map_err(|_| ParseSecretSigningKeyError::InvalidKey)?;
-        let point = key.verifying_key().to_sec1_point(false);
-        if Some(decode(&jwk.x)?.as_slice()) != point.x().map(|x| &x[..])
-          || Some(decode(&jwk.y)?.as_slice()) != point.y().map(|y| &y[..])
-        {
-          return Err(ParseSecretSigningKeyError::InvalidKey);
-        }
-        SigningKeyMulti::Es384(key)
+      key = SigningKeyMulti::Ed448(signing_key);
+    } else if kty == "EC" && crv == Some("P-384") && alg.is_none() {
+      let d = decode(&jwk.d)?;
+      let signing_key = p384::ecdsa::SigningKey::from_slice(&d)
+        .map_err(|_| ParseSecretSigningKeyError::InvalidKey)?;
+      if VerifyingKeyMulti::Es384(*signing_key.verifying_key()) != claimed_verifying_key.key {
+        return Err(ParseSecretSigningKeyError::InvalidKey);
       }
-      ("EC", Some("P-521"), None) => {
-        let d = decode(&jwk.d)?;
-        let key = p521::ecdsa::SigningKey::from_slice(&d)
-          .map_err(|_| ParseSecretSigningKeyError::InvalidKey)?;
-        let point = key.verifying_key().to_sec1_point(false);
-        if Some(decode(&jwk.x)?.as_slice()) != point.x().map(|x| &x[..])
-          || Some(decode(&jwk.y)?.as_slice()) != point.y().map(|y| &y[..])
-        {
-          return Err(ParseSecretSigningKeyError::InvalidKey);
-        }
-        SigningKeyMulti::Es512(key)
+      key = SigningKeyMulti::Es384(signing_key);
+    } else if kty == "EC" && crv == Some("P-521") && alg.is_none() {
+      let d = decode(&jwk.d)?;
+      let signing_key = p521::ecdsa::SigningKey::from_slice(&d)
+        .map_err(|_| ParseSecretSigningKeyError::InvalidKey)?;
+      if VerifyingKeyMulti::Es512(*signing_key.verifying_key()) != claimed_verifying_key.key {
+        return Err(ParseSecretSigningKeyError::InvalidKey);
       }
-      ("AKP", None, Some("ML-DSA-44")) => {
-        let seed = ml_dsa::Seed::try_from(decode(&jwk.private)?.as_slice())
-          .map_err(|_| ParseSecretSigningKeyError::InvalidKey)?;
-        let key = ml_dsa::SigningKey::<ml_dsa::MlDsa44>::from_seed(&seed);
-        if decode(&jwk.public)?.as_slice()
-          != ml_dsa::Keypair::verifying_key(&key).encode().as_slice()
-        {
-          return Err(ParseSecretSigningKeyError::InvalidKey);
-        }
-        SigningKeyMulti::MlDsa44(key)
+      key = SigningKeyMulti::Es512(signing_key);
+    } else if kty == "AKP" && crv.is_none() && alg == Some("ML-DSA-44") {
+      let private = decode(&jwk.private)?;
+      let seed = ml_dsa::Seed::try_from(private.as_slice())
+        .map_err(|_| ParseSecretSigningKeyError::InvalidKey)?;
+      let signing_key = ml_dsa::SigningKey::<ml_dsa::MlDsa44>::from_seed(&seed);
+      if VerifyingKeyMulti::MlDsa44(ml_dsa::Keypair::verifying_key(&signing_key))
+        != claimed_verifying_key.key
+      {
+        return Err(ParseSecretSigningKeyError::InvalidKey);
       }
-      _ => return Err(ParseSecretSigningKeyError::InvalidKey),
-    };
-
+      key = SigningKeyMulti::MlDsa44(signing_key);
+    } else {
+      return Err(ParseSecretSigningKeyError::InvalidKey);
+    }
+    
     Ok(SecretSigningKey { kid: jwk.kid, key })
   }
+
+  fn public_verifying_key(&self) -> PublicVerifyingKey {
+    let key = match &self.key {
+      SigningKeyMulti::Ed25519(key) => VerifyingKeyMulti::Ed25519(key.verifying_key()),
+      SigningKeyMulti::MlDsa44(key) => {
+        VerifyingKeyMulti::MlDsa44(ml_dsa::Keypair::verifying_key(key))
+      }
+      SigningKeyMulti::Ed448(key) => VerifyingKeyMulti::Ed448(key.verifying_key()),
+      SigningKeyMulti::Es384(key) => VerifyingKeyMulti::Es384(*key.verifying_key()),
+      SigningKeyMulti::Es512(key) => VerifyingKeyMulti::Es512(*key.verifying_key()),
+    };
+    PublicVerifyingKey { kid: self.kid, key }
+  }
+
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -523,20 +541,28 @@ pub enum VerifyError {
 }
 
 /// Generate a new [`SecretSigningKey`].
-pub fn generate_secret_signing_key() -> SecretSigningKey {
-  let key_id = Uuid::new_v4();
-  let signing_key: SigningKey = SigningKey::generate(&mut rand::rng());
-  let secret_key = encode_base64(signing_key.as_bytes());
-  let public_key = encode_base64(signing_key.verifying_key().as_bytes());
-  let jwk = SecretSigningKey::Ed25519(Ed25519SigningKey {
-    kid: key_id,
-    kty: "OKP".to_string(),
-    crv: "Ed25519".to_string(),
-    x: public_key,
-    d: secret_key,
-  });
+pub fn generate_secret_signing_key(algorithm: Option<Algorithm>) -> SecretSigningKey {
+  use ml_dsa::common::Generate as _;
 
-  jwk
+  let kid = Uuid::new_v4();
+  let mut rng = rand::rng();
+  let key = match algorithm.unwrap_or(Algorithm::Ed25519) {
+    Algorithm::Ed25519 => SigningKeyMulti::Ed25519(ed25519_dalek::SigningKey::generate(&mut rng)),
+    Algorithm::MlDsa44 => SigningKeyMulti::MlDsa44(
+      ml_dsa::SigningKey::<ml_dsa::MlDsa44>::generate_from_rng(&mut rng),
+    ),
+    Algorithm::Ed448 => {
+      SigningKeyMulti::Ed448(ed448_goldilocks::SigningKey::generate_from_rng(&mut rng))
+    }
+    Algorithm::Es384 => {
+      SigningKeyMulti::Es384(p384::ecdsa::SigningKey::generate_from_rng(&mut rng))
+    }
+    Algorithm::Es512 => {
+      SigningKeyMulti::Es512(p521::ecdsa::SigningKey::generate_from_rng(&mut rng))
+    }
+  };
+
+  SecretSigningKey { kid, key }
 }
 
 /// Creates a [`PublicVerifyingKeySet`] from a list of [`SecretSigningKey`].
@@ -546,17 +572,15 @@ pub fn generate_secret_signing_key() -> SecretSigningKey {
 pub fn create_public_verifying_key_set(
   secret_signing_keys: &[SecretSigningKey],
 ) -> Result<PublicVerifyingKeySet, CreatePublicVerifyingKeySetError> {
-  let mut public_jwks = PublicVerifyingKeySet { keys: vec![] };
-  for private_key in secret_signing_keys {
-    let public_key = PublicJwk {
-      kid: private_key.kid,
-      kty: "OKP".to_string(),
-      crv: "Ed25519".to_string(),
-      x: private_key.x.clone(),
-    };
-    public_jwks.keys.push(public_key);
+  let mut key_ids = HashSet::new();
+  let mut keys = vec![];
+  for secret_signing_key in secret_signing_keys {
+    if !key_ids.insert(secret_signing_key.kid) {
+      return Err(CreatePublicVerifyingKeySetError::InvalidKeyFound);
+    }
+    keys.push(secret_signing_key.public_verifying_key());
   }
-  Ok(public_jwks)
+  Ok(PublicVerifyingKeySet { keys })
 }
 
 /// Returns the signature for a webhook request.
@@ -592,22 +616,6 @@ pub fn sign(args: SignArgs<'_>) -> Result<String, SignError> {
   let key_id = secret_signing_key.kid;
   let signed_at = seconds_since_unix_epoch();
 
-  let secret_key_bytes =
-    decode_base64(&secret_signing_key.d).map_err(|_| SignError::InvalidSigningKey)?;
-  if secret_key_bytes.len() != SECRET_KEY_LENGTH {
-    return Err(SignError::InvalidSigningKey);
-  }
-  let public_key_bytes =
-    decode_base64(&secret_signing_key.x).map_err(|_| SignError::InvalidSigningKey)?;
-  if public_key_bytes.len() != PUBLIC_KEY_LENGTH {
-    return Err(SignError::InvalidSigningKey);
-  }
-  let mut signing_key_bytes = [0u8; KEYPAIR_LENGTH];
-  signing_key_bytes[0..SECRET_KEY_LENGTH].copy_from_slice(&secret_key_bytes);
-  signing_key_bytes[SECRET_KEY_LENGTH..KEYPAIR_LENGTH].copy_from_slice(&public_key_bytes);
-  let signing_key =
-    SigningKey::from_keypair_bytes(&signing_key_bytes).map_err(|_| SignError::InvalidSigningKey)?;
-
   let signature_message = construct_signature_message(SignatureMessageComponents {
     webhook_id,
     key_id,
@@ -616,6 +624,8 @@ pub fn sign(args: SignArgs<'_>) -> Result<String, SignError> {
     method,
     request_body,
   });
+
+  
   let signature = signing_key.sign(&signature_message);
 
   let signature_header = encode_signature_header(SignatureHeaderComponents {
@@ -626,6 +636,8 @@ pub fn sign(args: SignArgs<'_>) -> Result<String, SignError> {
   });
   Ok(signature_header)
 }
+
+
 
 /// Arguments for creating a [`Verifier`].
 #[derive(Serialize, Deserialize, Clone)]
