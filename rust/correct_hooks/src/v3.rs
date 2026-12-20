@@ -18,7 +18,7 @@ const DEFAULT_PUBLIC_VERIFYING_KEY_SET_TTL_SECONDS: u64 = 300;
 /// Key types that can be generated with [`generate_secret_signing_key`]
 ///
 /// The key type corresponds to the algorithm [`sign`] uses to create a signature
-/// [`Verifier`] will automatically verify a signature with the appropriate algorithm
+/// [`Verifier`] will automatically verify a signature with the appropriate algorithm.
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub enum Algorithm {
   Ed25519,
@@ -265,9 +265,7 @@ enum VerifyingKeyMulti {
   Es512(p521::ecdsa::VerifyingKey),
 }
 
-/// A key used to sign requests.
-///
-/// Must be kept secret and should only be held by the signer.
+/// A key used to verify requests.
 #[derive(Clone, Debug, PartialEq)]
 struct PublicVerifyingKey {
   kid: Uuid,
@@ -319,14 +317,14 @@ impl PublicVerifyingKey {
     jwk
   }
 
-  fn from_jwk(json: serde_json::Value) -> Result<PublicVerifyingKey, ParsePublicVerifyingKeySetError> {
-    let decode = |field: &Option<String>| -> Result<Vec<u8>, ParsePublicVerifyingKeySetError> {
-      decode_base64(field.as_deref().ok_or(ParsePublicVerifyingKeySetError::InvalidKey)?)
-        .map_err(|_| ParsePublicVerifyingKeySetError::InvalidKey)
+  fn from_jwk(json: serde_json::Value) -> Result<PublicVerifyingKey, ParsePublicVerifyingKeyError> {
+    let decode = |field: &Option<String>| -> Result<Vec<u8>, ParsePublicVerifyingKeyError> {
+      decode_base64(field.as_deref().ok_or(ParsePublicVerifyingKeyError::InvalidKey)?)
+        .map_err(|_| ParsePublicVerifyingKeyError::InvalidKey)
     };
 
     let jwk = serde_json::from_value::<PublicVerifyingJwk>(json)
-      .map_err(|_| ParsePublicVerifyingKeySetError::InvalidKey)?;
+      .map_err(|_| ParsePublicVerifyingKeyError::InvalidKey)?;
 
     let kty = jwk.kty.as_str();
     let crv = jwk.crv.as_deref();
@@ -336,51 +334,51 @@ impl PublicVerifyingKey {
       ("OKP", Some("Ed25519"), None) => {
         let x: [u8; 32] = decode(&jwk.x)?
           .try_into()
-          .map_err(|_| ParsePublicVerifyingKeySetError::InvalidKey)?;
+          .map_err(|_| ParsePublicVerifyingKeyError::InvalidKey)?;
         VerifyingKeyMulti::Ed25519(
           ed25519_dalek::VerifyingKey::from_bytes(&x)
-            .map_err(|_| ParsePublicVerifyingKeySetError::InvalidKey)?,
+            .map_err(|_| ParsePublicVerifyingKeyError::InvalidKey)?,
         )
       }
       ("OKP", Some("Ed448"), None) => {
         let x: [u8; 57] = decode(&jwk.x)?
           .try_into()
-          .map_err(|_| ParsePublicVerifyingKeySetError::InvalidKey)?;
+          .map_err(|_| ParsePublicVerifyingKeyError::InvalidKey)?;
         VerifyingKeyMulti::Ed448(
           ed448_goldilocks::VerifyingKey::from_bytes(&x)
-            .map_err(|_| ParsePublicVerifyingKeySetError::InvalidKey)?,
+            .map_err(|_| ParsePublicVerifyingKeyError::InvalidKey)?,
         )
       }
       ("EC", Some("P-384"), None) => {
         let (x, y) = (decode(&jwk.x)?, decode(&jwk.y)?);
         if x.len() != 48 || y.len() != 48 {
-          return Err(ParsePublicVerifyingKeySetError::InvalidKey);
+          return Err(ParsePublicVerifyingKeyError::InvalidKey);
         }
         let sec1 = [&[0x04][..], &x, &y].concat();
         VerifyingKeyMulti::Es384(
           p384::ecdsa::VerifyingKey::from_sec1_bytes(&sec1)
-            .map_err(|_| ParsePublicVerifyingKeySetError::InvalidKey)?,
+            .map_err(|_| ParsePublicVerifyingKeyError::InvalidKey)?,
         )
       }
       ("EC", Some("P-521"), None) => {
         let (x, y) = (decode(&jwk.x)?, decode(&jwk.y)?);
         if x.len() != 66 || y.len() != 66 {
-          return Err(ParsePublicVerifyingKeySetError::InvalidKey);
+          return Err(ParsePublicVerifyingKeyError::InvalidKey);
         }
         let sec1 = [&[0x04][..], &x, &y].concat();
         VerifyingKeyMulti::Es512(
           p521::ecdsa::VerifyingKey::from_sec1_bytes(&sec1)
-            .map_err(|_| ParsePublicVerifyingKeySetError::InvalidKey)?,
+            .map_err(|_| ParsePublicVerifyingKeyError::InvalidKey)?,
         )
       }
       ("AKP", None, Some("ML-DSA-44")) => {
         let encoded = ml_dsa::EncodedVerifyingKey::<ml_dsa::MlDsa44>::try_from(
           decode(&jwk.public)?.as_slice(),
         )
-        .map_err(|_| ParsePublicVerifyingKeySetError::InvalidKey)?;
+        .map_err(|_| ParsePublicVerifyingKeyError::InvalidKey)?;
         VerifyingKeyMulti::MlDsa44(ml_dsa::VerifyingKey::decode(&encoded))
       }
-      _ => return Err(ParsePublicVerifyingKeySetError::InvalidKey),
+      _ => return Err(ParsePublicVerifyingKeyError::InvalidKey),
     };
 
     Ok(PublicVerifyingKey { kid: jwk.kid, key })
@@ -410,10 +408,10 @@ impl PublicVerifyingKeySet {
 
     let partially_parsed_key_set =
       serde_json::from_str::<PublicVerifyingKeySetPartialParse>(json)
-        .map_err(|_| ParsePublicVerifyingKeySetError::InvalidKey)?;
+        .map_err(|_| ParsePublicVerifyingKeySetError::InvalidKeySet)?;
 
     // Keys that have fields not in PublicVerifyingJwk or that are otherwise unsupported give 
-    // an error and are excluded.
+    // an error and are excluded with flatten.
     let parsed_keys = partially_parsed_key_set
       .keys
       .into_iter()
@@ -454,9 +452,18 @@ impl<'de> Deserialize<'de> for PublicVerifyingKeySet {
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq)]
 pub enum ParsePublicVerifyingKeySetError {
-  InvalidKey,
+  /// The key set could not be parsed. This can be triggered if there are extraneous keys in the json object.
+  InvalidKeySet,
+  /// A duplicate key id was found in the key set
   DuplicateKeyId,
 }
+
+#[non_exhaustive]
+#[derive(Debug, Clone, PartialEq)]
+enum ParsePublicVerifyingKeyError {
+  InvalidKey,
+}
+
 
 /// Errors that can be returned from [`SecretSigningKey::from_json`].
 #[non_exhaustive]
@@ -489,6 +496,7 @@ pub struct SignatureHeaderComponents {
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq)]
 pub enum CreatePublicVerifyingKeySetError {
+  /// One of the provided secret keys is invalid
   InvalidKeyFound,
 }
 
@@ -502,10 +510,10 @@ pub struct SignArgs<'a> {
   pub webhook_id: Uuid,
   /// The target_id for the webhook.
   ///
-  /// This is a unique id assigned to a target endpoint when a user registers an it for webhook delivery. If the same endpoint is
+  /// This is a unique id assigned to a target endpoint when a user registers it for webhook delivery. If the same endpoint is
   /// registered more than once, a new unique id should be assigned every time. This is similar to how an auth system using hmac signatures
   /// assigns a unique secret key to every target endpoint, except that the target id is not secret. This id must be controlled by
-  /// the webhook producer and not taken as an input from the webhook consumer
+  /// the webhook producer and not taken as an input from the webhook consumer.
   pub target_id: Uuid,
   /// The HTTP method the webhook will be sent with.
   pub method: &'a str,
@@ -519,14 +527,14 @@ pub struct SignArgs<'a> {
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub enum SignError {
+  /// The arguments provided for signing are not valid 
   InvalidArgs,
-  InvalidSigningKey,
 }
 
 /// The arguments to [`Verifier::verify`] and [`Verifier::verify_with_time`].
 #[derive(Debug, Clone, Copy)]
 pub struct VerifyArgs<'a> {
-  /// The target id assigned to a webhook target by the webhook producer,
+  /// The target id assigned to a webhook target by the webhook producer
   pub target_id: Uuid,
   /// The HTTP method the request was sent with. Can be extracted from the request.
   pub method: &'a str,
@@ -540,7 +548,7 @@ pub struct VerifyArgs<'a> {
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct VerifiedData {
-  /// The validated `webhook_id` for the request. These id's can be put in a shared cache
+  /// The validated `webhook_id` for the request. These ids can be put in a shared cache
   /// by the webhook consumer and checked against for the highest level of replay protection.
   pub webhook_id: Uuid,
 }
@@ -570,6 +578,9 @@ pub enum VerifyError {
 }
 
 /// Generate a new [`SecretSigningKey`].
+/// 
+/// # Arguments
+/// * `algorithm` - the type of signing key to generate. Defaults to Ed25519 if `algorithm` is None.
 pub fn generate_secret_signing_key(algorithm: Option<Algorithm>) -> SecretSigningKey {
   use ml_dsa::common::Generate as _;
 
@@ -696,7 +707,7 @@ pub fn sign(args: SignArgs<'_>) -> Result<String, SignError> {
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct VerifierConfig {
-  /// The url serving the webhook provider's verfiying key set.
+  /// The url serving the webhook provider's verifying key set.
   ///
   /// The webhook provider should give you this url.
   pub public_verifying_key_set_url: Url,
@@ -769,7 +780,7 @@ impl Verifier {
   ///
   /// This function confirms that the provided request signature is valid, that the signature has not expired, and that the request was sent to the intended endpoint.
   ///
-  /// Any returned error indicates that the signature could not be verified and the request should be immediately rejected with a 4xx error
+  /// Any returned error indicates that the signature could not be verified and the request should be immediately rejected with a 4xx error.
   pub async fn verify(&self, args: VerifyArgs<'_>) -> Result<VerifiedData, VerifyError> {
     let now = seconds_since_unix_epoch();
     self.verify_with_time(args, now).await
@@ -779,7 +790,7 @@ impl Verifier {
   /// can be useful for testing.
   ///
   /// # Arguments
-  /// * args - The request data to verify
+  /// * `args` - The request data to verify
   /// * `now` - The current time in seconds since Unix epoch.
   pub async fn verify_with_time(
     &self,
@@ -870,8 +881,8 @@ impl Verifier {
       .await
       .map_err(|_| VerifyError::PublicVerifyingKeyRetrievalFailed)?;
 
-    let key_set = PublicVerifyingKeySet::from_json(&key_set_json)
-      .map_err(|_| VerifyError::PublicVerifyingKeyRetrievalFailed)?;
+    let key_set = serde_json::from_str::<PublicVerifyingKeySet>(&key_set_json)
+      .map_err(|_| VerifyError::InvalidPublicVerifyingKey)?;
 
     Ok(key_set)
   }
