@@ -4,4 +4,5 @@
     "${workspaceFolder}/python/correct_hooks/src",
     "${workspaceFolder}/python/test_server/src"
   ],
+  "rust-analyzer.check.command": "clippy",
 }

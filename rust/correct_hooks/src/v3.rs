@@ -11,7 +11,7 @@ use url::Url;
 use uuid::Uuid;
 
 /// The signature version produced by this version of the library.
-pub const SIGNATURE_VERSION: &'static str = "v3";
+pub const SIGNATURE_VERSION: &str = "v3";
 const DEFAULT_SIGNATURE_TTL_SECONDS: u64 = 300;
 const DEFAULT_PUBLIC_VERIFYING_KEY_SET_TTL_SECONDS: u64 = 300;
 const PUBLIC_VERIFYING_KEY_SET_FETCH_TIMEOUT_SECONDS: u64 = 5;
@@ -76,6 +76,7 @@ struct PublicVerifyingJwks {
 }
 
 #[derive(Clone, PartialEq)]
+#[allow(clippy::large_enum_variant)]
 enum SigningKeyMulti {
   Ed25519(ed25519_dalek::SigningKey),
   MlDsa44(ml_dsa::SigningKey<ml_dsa::MlDsa44>),
@@ -416,8 +417,7 @@ impl PublicVerifyingKeySet {
     let parsed_keys = partially_parsed_key_set
       .keys
       .into_iter()
-      .map(|jwk| PublicVerifyingKey::from_jwk(jwk))
-      .flatten()
+      .flat_map(PublicVerifyingKey::from_jwk)
       .collect::<Vec<_>>();
 
     // Duplicate key ids in a key set are not allowed
@@ -831,7 +831,7 @@ impl Verifier {
         now,
       );
     }
-    return result;
+    result
   }
 
   async fn refresh_jwks(&self, old_refresh_id: Uuid) -> Result<(), VerifyError> {
@@ -1040,14 +1040,12 @@ pub fn decode_signature_header(
     .map_err(|_| "invalid timestamp".to_owned())?;
   let signature = decode_base64(components[3]).map_err(|_| "invalid signature".to_owned())?;
 
-  let result = Ok(SignatureHeaderComponents {
+  Ok(SignatureHeaderComponents {
     webhook_id,
     key_id,
     signed_at,
     signature,
-  });
-
-  result
+  })
 }
 
 fn is_valid_http_method(method: &str) -> bool {
@@ -1081,5 +1079,5 @@ pub fn seconds_since_unix_epoch() -> u64 {
   SystemTime::now()
     .duration_since(UNIX_EPOCH)
     .unwrap()
-    .as_secs() as u64
+    .as_secs()
 }

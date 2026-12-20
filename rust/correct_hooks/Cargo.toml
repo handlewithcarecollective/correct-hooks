@@ -31,3 +31,6 @@ unsupported-algorithms = []
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ["cfg(correct_hooks_unsupported)"] }
+
+[lints.clippy]
+needless_late_init = "allow"
