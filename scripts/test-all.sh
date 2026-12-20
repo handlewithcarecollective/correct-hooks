@@ -7,6 +7,21 @@ set -eu # exit on first error and on undefined variables.
 
 ./scripts/poll_test_servers.sh
 
+echo "!!! TESTING RUST V3"
+./scripts/individual-scripts/v3/test-rust.sh
+# echo "!!! TESTING PYTHON ASYNC V3"
+# ./scripts/individual-scripts/v3/test-python-async.sh
+# echo "!!! TESTING PYTHON SYNC V3"
+# ./scripts/individual-scripts/v3/test-python-sync.sh
+# echo "!!! TESTING TYPESCRIPT V3"
+# ./scripts/individual-scripts/v3/test-typescript.sh
+# echo "!!! TESTING JAVA 8 V3"
+# ./scripts/individual-scripts/v3/test-java8.sh
+# echo "!!! TESTING JAVA 11 V3"
+# ./scripts/individual-scripts/v3/test-java11.sh
+# echo "!!! TESTING CSHARP V3"
+# ./scripts/individual-scripts/v3/test-csharp.sh
+
 echo "!!! TESTING RUST V2"
 ./scripts/individual-scripts/v2/test-rust.sh
 echo "!!! TESTING PYTHON ASYNC V2"

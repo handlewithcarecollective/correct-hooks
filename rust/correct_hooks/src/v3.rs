@@ -23,11 +23,9 @@ const DEFAULT_PUBLIC_VERIFYING_KEY_SET_TTL_SECONDS: u64 = 300;
 pub enum Algorithm {
   Ed25519,
   MlDsa44,
-  // ============================= OMMITTED KEY TYPES ====================================
   Ed448,
   Es384,
   Es512,
-  // =====================================================================================
 }
 
 #[derive(Serialize, Deserialize, Clone, PartialEq)]
