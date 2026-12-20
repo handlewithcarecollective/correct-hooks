@@ -171,7 +171,7 @@ async fn create_public_verifying_key_set_endpoint(
       output: None,
       error: Some(
         match err {
-          CreatePublicVerifyingKeySetError::InvalidKeyFound => "InvalidKeyFound",
+          CreatePublicVerifyingKeySetError::DuplicateKeyId => "DuplicateKeyId",
           _ => panic!("Encountered unexpected error"),
         }
         .to_string(),
@@ -200,7 +200,6 @@ async fn sign_endpoint(Json(request): Json<SignRequest>) -> Json<ApiResponse<Str
       error: Some(
         match err {
           SignError::InvalidArgs => "InvalidArgs",
-          SignError::InvalidSigningKey => "InvalidSigningKey",
           _ => panic!("Encountered unexpected error"),
         }
         .to_string(),

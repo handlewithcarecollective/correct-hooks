@@ -621,7 +621,7 @@ pub fn create_public_verifying_key_set(
   let mut keys = vec![];
   for secret_signing_key in secret_signing_keys {
     if !key_ids.insert(secret_signing_key.kid) {
-      return Err(CreatePublicVerifyingKeySetError::InvalidKeyFound);
+      return Err(CreatePublicVerifyingKeySetError::DuplicateKeyId);
     }
     keys.push(secret_signing_key.public_verifying_key());
   }

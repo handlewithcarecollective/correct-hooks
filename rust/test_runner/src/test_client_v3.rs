@@ -81,7 +81,7 @@ impl CorrectHooksTestClient {
       .unwrap();
     if let Some(error) = response.error {
       let error = match error.as_str() {
-        "InvalidKeyFound" => CreatePublicVerifyingKeySetError::InvalidKeyFound,
+        "DuplicateKeyId" => CreatePublicVerifyingKeySetError::DuplicateKeyId,
         _ => panic!("found unexpected error"),
       };
       return Err(error);
@@ -111,7 +111,6 @@ impl CorrectHooksTestClient {
     if let Some(error) = response.error {
       let error = match error.as_str() {
         "InvalidArgs" => SignError::InvalidArgs,
-        "InvalidSigningKey" => SignError::InvalidSigningKey,
         _ => panic!("found unexpected error"),
       };
       return Err(error);
