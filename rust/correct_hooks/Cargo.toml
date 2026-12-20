@@ -25,3 +25,9 @@ serde_json = "1.0.151"
 tokio = "1.53.1"
 url = { version = "2.5.8", features = ["serde"] }
 uuid = { version = "1.26.1", features = ["serde", "v4"] }
+
+[features]
+unsupported-algorithms = []
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(correct_hooks_unsupported)"] }

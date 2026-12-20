@@ -23,8 +23,11 @@ const DEFAULT_PUBLIC_VERIFYING_KEY_SET_TTL_SECONDS: u64 = 300;
 pub enum Algorithm {
   Ed25519,
   MlDsa44,
+  #[cfg(feature = "unsupported-algorithms")]
   Ed448,
+  #[cfg(feature = "unsupported-algorithms")]
   Es384,
+  #[cfg(feature = "unsupported-algorithms")]
   Es512,
 }
 
@@ -577,12 +580,15 @@ pub fn generate_secret_signing_key(algorithm: Option<Algorithm>) -> SecretSignin
     Algorithm::MlDsa44 => SigningKeyMulti::MlDsa44(
       ml_dsa::SigningKey::<ml_dsa::MlDsa44>::generate_from_rng(&mut rng),
     ),
+    #[cfg(feature = "unsupported-algorithms")]
     Algorithm::Ed448 => {
       SigningKeyMulti::Ed448(ed448_goldilocks::SigningKey::generate_from_rng(&mut rng))
     }
+    #[cfg(feature = "unsupported-algorithms")]
     Algorithm::Es384 => {
       SigningKeyMulti::Es384(p384::ecdsa::SigningKey::generate_from_rng(&mut rng))
     }
+    #[cfg(feature = "unsupported-algorithms")]
     Algorithm::Es512 => {
       SigningKeyMulti::Es512(p521::ecdsa::SigningKey::generate_from_rng(&mut rng))
     }
