@@ -1,0 +1,2 @@
+[build]
+rustflags = ["--cfg", "correct_hooks_unsupported"]
