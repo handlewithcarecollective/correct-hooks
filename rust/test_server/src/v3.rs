@@ -32,7 +32,7 @@ pub struct ServerState {
 }
 
 pub struct KeySetData {
-  pub key_set: String,
+  pub key_set: serde_json::Value,
   pub fetch_count: usize,
   pub delay_millis: Option<u64>,
   pub error: bool,
@@ -52,7 +52,7 @@ pub struct ApiResponse<T> {
 
 #[derive(Serialize, Deserialize)]
 pub struct CreatePublicVerifyingKeySetRequest {
-  pub keys: Vec<String>,
+  pub keys: Vec<SecretSigningKey>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -62,7 +62,7 @@ pub struct SignRequest {
   pub target_id: String,
   pub method: String,
   pub body: String,
-  pub signing_key: String,
+  pub signing_key: SecretSigningKey,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -73,14 +73,14 @@ pub struct VerifyWithTimeRequest {
   pub correct_hooks_signature: String,
   pub body: String,
   pub signature_ttl_seconds: u64,
-  pub public_verifying_key_set: String,
+  pub public_verifying_key_set: PublicVerifyingKeySet,
   pub now: u64,
 }
 
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RegisterPublicVerifyingKeySetRequest {
-  pub public_verifying_key_set: Option<String>,
+  pub public_verifying_key_set: Option<serde_json::Value>,
   pub delay_millis: Option<u64>,
   pub error: Option<bool>,
 }
@@ -154,28 +154,17 @@ async fn health() -> StatusCode {
 
 async fn generate_secret_signing_key_endpoint(
   request: Json<GenerateSecretSigningKeyRequest>,
-) -> Result<Json<String>, StatusCode> {
-  Ok(Json(generate_secret_signing_key(request.algorithm.clone()).to_json()))
+) -> Json<SecretSigningKey> {
+  Json(generate_secret_signing_key(request.algorithm.clone()))
 }
 
 async fn create_public_verifying_key_set_endpoint(
   Json(request): Json<CreatePublicVerifyingKeySetRequest>,
-) -> Json<ApiResponse<String>> {
-  let keys = request
-    .keys
-    .iter()
-    .map(|key| SecretSigningKey::from_json(key).ok())
-    .collect::<Option<Vec<_>>>();
-  let Some(keys) = keys else {
-    return Json(ApiResponse {
-      output: None,
-      error: Some("InvalidKeyFound".to_string()),
-    });
-  };
-  let result = create_public_verifying_key_set(&keys);
+) -> Json<ApiResponse<PublicVerifyingKeySet>> {
+  let result = create_public_verifying_key_set(&request.keys);
   let response = match result {
     Ok(out) => ApiResponse {
-      output: Some(out.to_json()),
+      output: Some(out),
       error: None,
     },
     Err(err) => ApiResponse {
@@ -194,18 +183,12 @@ async fn create_public_verifying_key_set_endpoint(
 
 async fn sign_endpoint(Json(request): Json<SignRequest>) -> Json<ApiResponse<String>> {
   let body = decode_base64(&request.body).unwrap();
-  let Some(secret_signing_key) = SecretSigningKey::from_json(&request.signing_key).ok() else {
-    return Json(ApiResponse {
-      output: None,
-      error: Some("InvalidSigningKey".to_string()),
-    });
-  };
   let result = sign(SignArgs {
     webhook_id: request.webhook_id.parse().unwrap(),
     target_id: request.target_id.parse().unwrap(),
     method: &request.method,
     request_body: &body,
-    secret_signing_key: &secret_signing_key,
+    secret_signing_key: &request.signing_key,
   });
   let response = match result {
     Ok(out) => ApiResponse {
@@ -231,14 +214,6 @@ async fn verify_with_time_endpoint(
   Json(request): Json<VerifyWithTimeRequest>,
 ) -> Json<ApiResponse<VerifiedData>> {
   let body = decode_base64(&request.body).unwrap();
-  let Some(public_verifying_key_set) =
-    PublicVerifyingKeySet::from_json(&request.public_verifying_key_set).ok()
-  else {
-    return Json(ApiResponse {
-      output: None,
-      error: Some("InvalidPublicVerifyingKey".to_string()),
-    });
-  };
   let result = verify_with_time(
     VerifyArgs {
       target_id: request.target_id.parse().unwrap(),
@@ -247,7 +222,7 @@ async fn verify_with_time_endpoint(
       request_body: &body,
     },
     request.signature_ttl_seconds,
-    &public_verifying_key_set,
+    &request.public_verifying_key_set,
     request.now,
   );
   let response = match result {
@@ -314,7 +289,7 @@ async fn get_public_verifying_key_set(
     if key_set.error {
       return Err(StatusCode::INTERNAL_SERVER_ERROR);
     }
-    return Ok(Json(serde_json::from_str(&key_set.key_set).unwrap()));
+    return Ok(Json(key_set.key_set.clone()));
   } else {
     Err(StatusCode::NOT_FOUND)
   }

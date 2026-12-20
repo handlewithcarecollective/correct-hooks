@@ -239,6 +239,22 @@ impl SecretSigningKey {
 
 }
 
+impl Serialize for SecretSigningKey {
+  fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    serde_json::from_str::<serde_json::Value>(&self.to_json())
+      .map_err(serde::ser::Error::custom)?
+      .serialize(serializer)
+  }
+}
+
+impl<'de> Deserialize<'de> for SecretSigningKey {
+  fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+    let value = serde_json::Value::deserialize(deserializer)?;
+    SecretSigningKey::from_json(&value.to_string())
+      .map_err(|err| serde::de::Error::custom(format!("{err:?}")))
+  }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 enum VerifyingKeyMulti {
   Ed25519(ed25519_dalek::VerifyingKey),
@@ -414,6 +430,22 @@ impl PublicVerifyingKeySet {
     }
 
     Ok(PublicVerifyingKeySet { keys: parsed_keys })
+  }
+}
+
+impl Serialize for PublicVerifyingKeySet {
+  fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    serde_json::from_str::<serde_json::Value>(&self.to_json())
+      .map_err(serde::ser::Error::custom)?
+      .serialize(serializer)
+  }
+}
+
+impl<'de> Deserialize<'de> for PublicVerifyingKeySet {
+  fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+    let value = serde_json::Value::deserialize(deserializer)?;
+    PublicVerifyingKeySet::from_json(&value.to_string())
+      .map_err(|err| serde::de::Error::custom(format!("{err:?}")))
   }
 }
 

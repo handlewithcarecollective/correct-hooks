@@ -325,7 +325,7 @@ async fn invalid_public_key_test() {
   let test_library = CorrectHooksTestClient::new(test_server_port);
 
   let signing_key_1 = test_library.generate_secret_signing_key(None).await;
-  let signing_key_1_value = serde_json::to_value(&signing_key_1.to_json()).unwrap();
+  let signing_key_1_value = serde_json::to_value(&signing_key_1).unwrap();
   let signing_key_2 = test_library.generate_secret_signing_key(None).await;
   let mut signing_key_2_value = serde_json::to_value(&signing_key_2).unwrap();
   signing_key_2_value["kid"] = signing_key_1_value["kid"].clone();
