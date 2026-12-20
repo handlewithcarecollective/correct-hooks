@@ -15,9 +15,9 @@ pub const SIGNATURE_VERSION: &'static str = "v3";
 const DEFAULT_SIGNATURE_TTL_SECONDS: u64 = 300;
 const DEFAULT_PUBLIC_VERIFYING_KEY_SET_TTL_SECONDS: u64 = 300;
 
-/// Key types that can be generated with [`generate_secret_signing_key`]
+/// Key types that can be generated with [`generate_secret_signing_key`].
 ///
-/// The key type corresponds to the algorithm [`sign`] uses to create a signature
+/// The key type corresponds to the algorithm [`sign`] uses to create a signature.
 /// [`Verifier`] will automatically verify a signature with the appropriate algorithm.
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub enum Algorithm {
@@ -452,9 +452,9 @@ impl<'de> Deserialize<'de> for PublicVerifyingKeySet {
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq)]
 pub enum ParsePublicVerifyingKeySetError {
-  /// The key set could not be parsed. This can be triggered if there are extraneous keys in the json object.
+  /// The key set could not be parsed.
   InvalidKeySet,
-  /// A duplicate key id was found in the key set
+  /// A duplicate key id was found in the key set.
   DuplicateKeyId,
 }
 
@@ -469,7 +469,9 @@ enum ParsePublicVerifyingKeyError {
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq)]
 pub enum ParseSecretSigningKeyError {
+  /// The json string for the key could not be parsed
   InvalidJson,
+  /// The key contains invalid data
   InvalidKey,
 }
 
@@ -496,8 +498,8 @@ pub struct SignatureHeaderComponents {
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq)]
 pub enum CreatePublicVerifyingKeySetError {
-  /// One of the provided secret keys is invalid
-  InvalidKeyFound,
+  /// More than one key with the same id was found.
+  DuplicateKeyId,
 }
 
 /// The arguments to the [`sign`] function.
@@ -527,14 +529,14 @@ pub struct SignArgs<'a> {
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub enum SignError {
-  /// The arguments provided for signing are not valid 
+  /// The arguments provided for signing are not valid.
   InvalidArgs,
 }
 
 /// The arguments to [`Verifier::verify`] and [`Verifier::verify_with_time`].
 #[derive(Debug, Clone, Copy)]
 pub struct VerifyArgs<'a> {
-  /// The target id assigned to a webhook target by the webhook producer
+  /// The target id assigned to a webhook target by the webhook producer.
   pub target_id: Uuid,
   /// The HTTP method the request was sent with. Can be extracted from the request.
   pub method: &'a str,
@@ -570,7 +572,7 @@ pub enum VerifyError {
   /// If you get this error, likely either the `public_verifying_key_set_url` the [`Verifier`] was created with is incorrect,
   /// or the webhook producer's endpoint is unavailable.
   PublicVerifyingKeyRetrievalFailed,
-  /// The request's signature is invalid
+  /// The request's signature is invalid.
   InvalidSignature,
   /// The public verifying key set retrieved from `public_verifying_key_set_url` could not be parsed and likely
   /// needs to be updated by the webhook producer.
@@ -580,7 +582,7 @@ pub enum VerifyError {
 /// Generate a new [`SecretSigningKey`].
 /// 
 /// # Arguments
-/// * `algorithm` - the type of signing key to generate. Defaults to Ed25519 if `algorithm` is None.
+/// * `algorithm` - The type of signing key to generate. Defaults to Ed25519 if `algorithm` is `None`.
 pub fn generate_secret_signing_key(algorithm: Option<Algorithm>) -> SecretSigningKey {
   use ml_dsa::common::Generate as _;
 
@@ -733,7 +735,7 @@ struct PublicVerifyingKeySetData {
   pub refresh_error: Option<VerifyError>,
 }
 
-/// Verifier for signed webhook requests
+/// Verifier for signed webhook requests.
 ///
 /// The [`Verifier`] handles retrieving and refreshing the webhook producer's verifying key set for you.
 ///
