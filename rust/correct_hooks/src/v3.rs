@@ -1,7 +1,7 @@
 use std::{
   collections::{HashMap, HashSet},
   sync::Arc,
-  time::{SystemTime, UNIX_EPOCH},
+  time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
 use base64::{DecodeError, Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
@@ -14,6 +14,7 @@ use uuid::Uuid;
 pub const SIGNATURE_VERSION: &'static str = "v3";
 const DEFAULT_SIGNATURE_TTL_SECONDS: u64 = 300;
 const DEFAULT_PUBLIC_VERIFYING_KEY_SET_TTL_SECONDS: u64 = 300;
+const PUBLIC_VERIFYING_KEY_SET_FETCH_TIMEOUT_SECONDS: u64 = 5;
 
 /// Key types that can be generated with [`generate_secret_signing_key`].
 ///
@@ -774,7 +775,10 @@ impl Verifier {
         .unwrap_or(DEFAULT_PUBLIC_VERIFYING_KEY_SET_TTL_SECONDS),
       public_verifying_key_set,
       public_verifying_key_set_refresh_lock,
-      http_client: reqwest::Client::new(),
+      http_client: reqwest::Client::builder()
+        .timeout(Duration::from_secs(PUBLIC_VERIFYING_KEY_SET_FETCH_TIMEOUT_SECONDS))
+        .build()
+        .unwrap(),
     }
   }
 
@@ -914,9 +918,14 @@ pub fn verify_with_time(
   let signature_components = decode_signature_header(&signature_components_encoded)
     .map_err(|_| VerifyError::InvalidSignature)?;
 
-  if now > (signature_components.signed_at + signature_ttl_seconds)
-    || now + signature_ttl_seconds < signature_components.signed_at
-  {
+  let signature_expiry = signature_components
+    .signed_at
+    .checked_add(signature_ttl_seconds)
+    .ok_or(VerifyError::InvalidSignature)?;
+  let max_valid_signed_at = now
+    .checked_add(signature_ttl_seconds)
+    .ok_or(VerifyError::InvalidSignature)?;
+  if now > signature_expiry || signature_components.signed_at > max_valid_signed_at {
     return Err(VerifyError::InvalidSignature);
   }
 
@@ -971,9 +980,9 @@ fn construct_signature_message(components: SignatureMessageComponents) -> Vec<u8
   let key_id_base64 = encode_base64_from_string(&components.key_id.to_string());
   let signed_at_base64 = encode_base64_from_string(&components.signed_at.to_string());
   let target_id_base64 = encode_base64_from_string(&components.target_id.to_string());
-  let method = components.method;
+  let method_base64 = encode_base64_from_string(components.method);
   let mut signature_message =
-    format!("{webhook_id_base64}.{key_id_base64}.{signed_at_base64}.{target_id_base64}.{method}.")
+    format!("{webhook_id_base64}.{key_id_base64}.{signed_at_base64}.{target_id_base64}.{method_base64}.")
       .bytes()
       .collect::<Vec<_>>();
   signature_message.extend(components.request_body);
