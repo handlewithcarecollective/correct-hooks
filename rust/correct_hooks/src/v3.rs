@@ -343,12 +343,10 @@ impl PublicVerifyingKey {
         let x: [u8; 57] = decode(&jwk.x)?
           .try_into()
           .map_err(|_| ParsePublicVerifyingKeySetError::InvalidKey)?;
-        let key = ed448_goldilocks::VerifyingKey::from_bytes(&x)
-          .map_err(|_| ParsePublicVerifyingKeySetError::InvalidKey)?;
-        if !bool::from(key.to_edwards().is_torsion_free()) {
-          return Err(ParsePublicVerifyingKeySetError::InvalidKey);
-        }
-        VerifyingKeyMulti::Ed448(key)
+        VerifyingKeyMulti::Ed448(
+          ed448_goldilocks::VerifyingKey::from_bytes(&x)
+            .map_err(|_| ParsePublicVerifyingKeySetError::InvalidKey)?,
+        )
       }
       ("EC", Some("P-384"), None) => {
         let (x, y) = (decode(&jwk.x)?, decode(&jwk.y)?);
