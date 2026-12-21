@@ -9,10 +9,10 @@ set -eu # exit on first error and on undefined variables.
 
 echo "!!! TESTING RUST V3"
 ./scripts/individual-scripts/v3/test-rust.sh
-# echo "!!! TESTING PYTHON ASYNC V3"
-# ./scripts/individual-scripts/v3/test-python-async.sh
-# echo "!!! TESTING PYTHON SYNC V3"
-# ./scripts/individual-scripts/v3/test-python-sync.sh
+echo "!!! TESTING PYTHON ASYNC V3"
+./scripts/individual-scripts/v3/test-python-async.sh
+echo "!!! TESTING PYTHON SYNC V3"
+./scripts/individual-scripts/v3/test-python-sync.sh
 # echo "!!! TESTING TYPESCRIPT V3"
 # ./scripts/individual-scripts/v3/test-typescript.sh
 # echo "!!! TESTING JAVA 8 V3"

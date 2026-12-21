@@ -114,6 +114,12 @@ impl SecretSigningKey {
         jwk.x = Some(encode_base64(key.verifying_key().as_bytes()));
         jwk.d = Some(encode_base64(key.as_bytes()));
       }
+      SigningKeyMulti::MlDsa44(key) => {
+        jwk.kty = "AKP".to_string();
+        jwk.alg = Some("ML-DSA-44".to_string());
+        jwk.public = Some(encode_base64(&ml_dsa::Keypair::verifying_key(key).encode()));
+        jwk.private = Some(encode_base64(&key.to_seed()));
+      }
       SigningKeyMulti::Ed448(key) => {
         jwk.kty = "OKP".to_string();
         jwk.crv = Some("Ed448".to_string());
@@ -135,12 +141,6 @@ impl SecretSigningKey {
         jwk.x = point.x().map(|x| encode_base64(x));
         jwk.y = point.y().map(|y| encode_base64(y));
         jwk.d = Some(encode_base64(&key.to_bytes()));
-      }
-      SigningKeyMulti::MlDsa44(key) => {
-        jwk.kty = "AKP".to_string();
-        jwk.alg = Some("ML-DSA-44".to_string());
-        jwk.public = Some(encode_base64(&ml_dsa::Keypair::verifying_key(key).encode()));
-        jwk.private = Some(encode_base64(&key.to_seed()));
       }
     }
 
@@ -291,6 +291,11 @@ impl PublicVerifyingKey {
         jwk.crv = Some("Ed25519".to_string());
         jwk.x = Some(encode_base64(key.as_bytes()));
       }
+      VerifyingKeyMulti::MlDsa44(key) => {
+        jwk.kty = "AKP".to_string();
+        jwk.alg = Some("ML-DSA-44".to_string());
+        jwk.public = Some(encode_base64(&key.encode()));
+      }
       VerifyingKeyMulti::Ed448(key) => {
         jwk.kty = "OKP".to_string();
         jwk.crv = Some("Ed448".to_string());
@@ -309,11 +314,6 @@ impl PublicVerifyingKey {
         jwk.crv = Some("P-521".to_string());
         jwk.x = point.x().map(|x| encode_base64(x));
         jwk.y = point.y().map(|y| encode_base64(y));
-      }
-      VerifyingKeyMulti::MlDsa44(key) => {
-        jwk.kty = "AKP".to_string();
-        jwk.alg = Some("ML-DSA-44".to_string());
-        jwk.public = Some(encode_base64(&key.encode()));
       }
     }
     jwk
@@ -341,6 +341,13 @@ impl PublicVerifyingKey {
           ed25519_dalek::VerifyingKey::from_bytes(&x)
             .map_err(|_| ParsePublicVerifyingKeyError::InvalidKey)?,
         )
+      }
+      ("AKP", None, Some("ML-DSA-44")) => {
+        let encoded = ml_dsa::EncodedVerifyingKey::<ml_dsa::MlDsa44>::try_from(
+          decode(&jwk.public)?.as_slice(),
+        )
+        .map_err(|_| ParsePublicVerifyingKeyError::InvalidKey)?;
+        VerifyingKeyMulti::MlDsa44(ml_dsa::VerifyingKey::decode(&encoded))
       }
       ("OKP", Some("Ed448"), None) => {
         let x: [u8; 57] = decode(&jwk.x)?
@@ -372,13 +379,6 @@ impl PublicVerifyingKey {
           p521::ecdsa::VerifyingKey::from_sec1_bytes(&sec1)
             .map_err(|_| ParsePublicVerifyingKeyError::InvalidKey)?,
         )
-      }
-      ("AKP", None, Some("ML-DSA-44")) => {
-        let encoded = ml_dsa::EncodedVerifyingKey::<ml_dsa::MlDsa44>::try_from(
-          decode(&jwk.public)?.as_slice(),
-        )
-        .map_err(|_| ParsePublicVerifyingKeyError::InvalidKey)?;
-        VerifyingKeyMulti::MlDsa44(ml_dsa::VerifyingKey::decode(&encoded))
       }
       _ => return Err(ParsePublicVerifyingKeyError::InvalidKey),
     };
