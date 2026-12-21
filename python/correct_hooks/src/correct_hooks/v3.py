@@ -41,7 +41,6 @@ SIGNATURE_VERSION = "v3"
 _DEFAULT_SIGNATURE_TTL_SECONDS = 300
 _DEFAULT_PUBLIC_VERIFYING_KEY_SET_TTL_SECONDS = 300
 _PUBLIC_VERIFYING_KEY_SET_FETCH_TIMEOUT_SECONDS = 5
-_PUBLIC_VERIFYING_KEY_SET_REFRESH_INTERVAL_SECONDS = 5
 
 VALID_HTTP_METHODS = frozenset(
   {
@@ -718,7 +717,7 @@ class VerifierSync:
 
     self._public_verifying_key_set = PublicVerifyingKeySet(keys=[])
     self._public_verifying_key_set_refreshed_at = 0
-    self._public_verifying_key_set_refresh_attempted_at: float | None = None
+    self._public_verifying_key_set_refresh_id = uuid.uuid4()
     self._public_verifying_key_set_refresh_error: Exception | None = None
     self._public_verifying_key_set_refresh_lock = threading.Lock()
 
@@ -736,25 +735,29 @@ class VerifierSync:
     now: int,
   ) -> VerifiedData:
     """A synchronous version of `Verifier.verify_with_time`."""
+    refresh_id = self._public_verifying_key_set_refresh_id
     if (
       now
       > self._public_verifying_key_set_refreshed_at
       + self._public_verifying_key_set_ttl_seconds
     ):
       try:
-        self._refresh_jwks()
+        self._refresh_jwks(refresh_id)
       except Exception:  # noqa
         pass
+
+    refresh_id = self._public_verifying_key_set_refresh_id
+    public_verifying_key_set = self._public_verifying_key_set
     try:
       return verify_with_time(
         args=args,
         signature_ttl_seconds=self._signature_ttl_seconds,
-        public_verifying_key_set=self._public_verifying_key_set,
+        public_verifying_key_set=public_verifying_key_set,
         now=now,
       )
     except PublicVerifyingKeyNotFound:
       try:
-        self._refresh_jwks()
+        self._refresh_jwks(refresh_id)
       except Exception:  # noqa
         raise PublicVerifyingKeyRetrievalFailed()
       result = verify_with_time(
@@ -765,14 +768,9 @@ class VerifierSync:
       )
       return result
 
-  def _refresh_jwks(self) -> None:
+  def _refresh_jwks(self, old_refresh_id: uuid.UUID) -> None:
     with self._public_verifying_key_set_refresh_lock:
-      refresh_attempted_at = self._public_verifying_key_set_refresh_attempted_at
-      if (
-        refresh_attempted_at is not None
-        and time.monotonic() - refresh_attempted_at
-        < _PUBLIC_VERIFYING_KEY_SET_REFRESH_INTERVAL_SECONDS
-      ):
+      if self._public_verifying_key_set_refresh_id != old_refresh_id:
         if self._public_verifying_key_set_refresh_error is not None:
           raise self._public_verifying_key_set_refresh_error
         return
@@ -781,13 +779,13 @@ class VerifierSync:
         key_set = self._fetch_jwks()
       except Exception as e:
         self._public_verifying_key_set_refresh_error = e
-        self._public_verifying_key_set_refresh_attempted_at = time.monotonic()
+        self._public_verifying_key_set_refresh_id = uuid.uuid4()
         raise
 
       self._public_verifying_key_set = key_set
       self._public_verifying_key_set_refreshed_at = _seconds_since_unix_epoch()
       self._public_verifying_key_set_refresh_error = None
-      self._public_verifying_key_set_refresh_attempted_at = time.monotonic()
+      self._public_verifying_key_set_refresh_id = uuid.uuid4()
 
   def _fetch_jwks(self) -> PublicVerifyingKeySet:
     try:
