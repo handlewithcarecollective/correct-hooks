@@ -75,7 +75,7 @@ struct PublicVerifyingJwks {
   keys: Vec<PublicVerifyingJwk>,
 }
 
-#[derive(Clone, PartialEq)]
+#[derive(Clone)]
 #[allow(clippy::large_enum_variant)]
 enum SigningKeyMulti {
   Ed25519(ed25519_dalek::SigningKey),
@@ -88,7 +88,7 @@ enum SigningKeyMulti {
 /// A key used to sign requests.
 ///
 /// Must be kept secret and should only be held by the signer.
-#[derive(Clone, PartialEq)]
+#[derive(Clone)]
 pub struct SecretSigningKey {
   kid: Uuid,
   key: SigningKeyMulti,
