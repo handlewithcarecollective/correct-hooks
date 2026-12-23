@@ -31,6 +31,6 @@
     "types": ["node"],
     "noEmit": true
   },
-  "include": ["src", "test-server"],
+  "include": ["src", "test-server", "test"],
   "exclude": ["typedoc.config.js", "dist", "node_modules"]
 }

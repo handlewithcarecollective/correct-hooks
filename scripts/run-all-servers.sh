@@ -20,7 +20,7 @@ nohup "./scripts/individual-scripts/v2/csharp-test-server.sh" > /dev/null 2>&1 &
 nohup "./scripts/individual-scripts/v3/rust-test-server.sh" > /dev/null 2>&1 &
 nohup "./scripts/individual-scripts/v3/python-async-test-server.sh" > /dev/null 2>&1 &
 nohup "./scripts/individual-scripts/v3/python-sync-test-server.sh" > /dev/null 2>&1 &
-# nohup "./scripts/individual-scripts/v3/typescript-test-server.sh" > /dev/null 2>&1 &
+nohup "./scripts/individual-scripts/v3/typescript-test-server.sh" > /dev/null 2>&1 &
 # nohup "./scripts/individual-scripts/v3/java8-test-server.sh" > /dev/null 2>&1 &
 # nohup "./scripts/individual-scripts/v3/java11-test-server.sh" > /dev/null 2>&1 &
 # nohup "./scripts/individual-scripts/v3/csharp-test-server.sh" > /dev/null 2>&1 &
