@@ -298,7 +298,7 @@ public final class CorrectHooks {
     List<PublicJwk> parsedKeys = new ArrayList<>();
     for (JsonNode key : jsonKeySet.get("keys")) {
       try {
-        PublicJwk jwk = JWK_MAPPER.treeToValue(key, PublicJwk.class);
+        PublicJwk jwk = JSON_MAPPER.treeToValue(key, PublicJwk.class);
         parsedKeys.add(jwk);
       } catch (JsonProcessingException e) {
         continue;
@@ -316,7 +316,7 @@ public final class CorrectHooks {
     return new PublicVerifyingKeySet(parsedKeys);
   }
 
-  private static final ObjectMapper JWK_MAPPER =
+  private static final ObjectMapper JSON_MAPPER =
       JsonMapper.builder()
           .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
           .enable(DeserializationFeature.FAIL_ON_NULL_CREATOR_PROPERTIES)

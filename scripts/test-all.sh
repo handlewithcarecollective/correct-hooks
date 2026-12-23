@@ -15,10 +15,10 @@ echo "!!! TESTING PYTHON SYNC V3"
 ./scripts/individual-scripts/v3/test-python-sync.sh
 echo "!!! TESTING TYPESCRIPT V3"
 ./scripts/individual-scripts/v3/test-typescript.sh
-# echo "!!! TESTING JAVA 8 V3"
-# ./scripts/individual-scripts/v3/test-java8.sh
-# echo "!!! TESTING JAVA 11 V3"
-# ./scripts/individual-scripts/v3/test-java11.sh
+echo "!!! TESTING JAVA 8 V3"
+./scripts/individual-scripts/v3/test-java8.sh
+echo "!!! TESTING JAVA 11 V3"
+./scripts/individual-scripts/v3/test-java11.sh
 # echo "!!! TESTING CSHARP V3"
 # ./scripts/individual-scripts/v3/test-csharp.sh
 

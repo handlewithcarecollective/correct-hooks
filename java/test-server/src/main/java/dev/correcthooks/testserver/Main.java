@@ -2,7 +2,7 @@ package dev.correcthooks.testserver;
 
 import java.io.IOException;
 
-/** Runs the test server for a signature version: {@code --version v1|v2 --port <port>}. */
+/** Runs the test server for a signature version: {@code --version v2|v3 --port <port>}. */
 public final class Main {
   private Main() {}
 
@@ -23,8 +23,10 @@ public final class Main {
 
     if ("v2".equals(version)) {
       V2.main(Integer.parseInt(port));
+    } else if ("v3".equals(version)) {
+      V3.main(Integer.parseInt(port));
     } else {
-      throw new IllegalArgumentException("Missing or invalid version: pass --version v1 or v2");
+      throw new IllegalArgumentException("Missing or invalid version: pass --version v2 or v3");
     }
   }
 }

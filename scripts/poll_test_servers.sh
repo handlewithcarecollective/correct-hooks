@@ -32,8 +32,8 @@ poll_server "typescript v1" 10301
 poll_server "typescript v2" 10302
 poll_server "typescript v3" 10303
 poll_server "java 8 v2" 10402
-# poll_server "java 8 v3" 10403
+poll_server "java 8 v3" 10403
 poll_server "java 11 v2" 10502
-# poll_server "java 11 v3" 10503
+poll_server "java 11 v3" 10503
 poll_server "csharp v2" 10602
 # poll_server "csharp v3" 10603

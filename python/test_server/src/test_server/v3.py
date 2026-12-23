@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import functools
 import os
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Generic, TypeVar
 
 import uvicorn
@@ -118,6 +120,7 @@ app = FastAPI()
 public_verifying_key_sets: dict[uuid.UUID, KeySetData] = {}
 verifiers: dict[uuid.UUID, Verifier] = {}
 sync_verifiers: dict[uuid.UUID, VerifierSync] = {}
+sync_verify_thread_pool = ThreadPoolExecutor(max_workers=50)
 
 
 @app.get("/health")
@@ -268,15 +271,18 @@ async def verify_with_time_with_verifier(
         now=request.now,
       )
     else:
-      result = await asyncio.to_thread(
-        sync_verifiers[id].verify_with_time,
-        args=VerifyArgs(
-          target_id=uuid.UUID(request.target_id),
-          method=request.method,
-          correct_hooks_signature=request.correct_hooks_signature,
-          request_body=body,
+      result = await asyncio.get_running_loop().run_in_executor(
+        sync_verify_thread_pool,
+        functools.partial(
+          sync_verifiers[id].verify_with_time,
+          args=VerifyArgs(
+            target_id=uuid.UUID(request.target_id),
+            method=request.method,
+            correct_hooks_signature=request.correct_hooks_signature,
+            request_body=body,
+          ),
+          now=request.now,
         ),
-        now=request.now,
       )
 
     return ApiResponse(
