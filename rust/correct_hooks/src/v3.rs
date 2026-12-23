@@ -32,7 +32,7 @@ pub enum Algorithm {
   Es512,
 }
 
-#[derive(Serialize, Deserialize, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Clone)]
 struct SecretSigningJwk {
   kid: Uuid,
   kty: String,
