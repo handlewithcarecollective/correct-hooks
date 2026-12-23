@@ -35,6 +35,34 @@ from pydantic import (
 from pydantic.alias_generators import to_camel
 from pydantic_core import core_schema
 
+__all__ = [
+  "SIGNATURE_VERSION",
+  "Algorithm",
+  "CamelCaseBaseModel",
+  "DuplicateKeyId",
+  "InvalidArgs",
+  "InvalidJson",
+  "InvalidKey",
+  "InvalidKeySet",
+  "InvalidPublicVerifyingKey",
+  "InvalidSignature",
+  "PublicVerifyingKeyNotFound",
+  "PublicVerifyingKeyRetrievalFailed",
+  "PublicVerifyingKeySet",
+  "SecretSigningKey",
+  "SignArgs",
+  "VerifiedData",
+  "Verifier",
+  "VerifierConfig",
+  "VerifierSync",
+  "VerifyArgs",
+  "create_public_verifying_key_set",
+  "decode_base64",
+  "generate_secret_signing_key",
+  "sign",
+  "verify_with_time",
+]
+
 SIGNATURE_VERSION = "v3"
 """The signature version produced by this version of the library."""
 
