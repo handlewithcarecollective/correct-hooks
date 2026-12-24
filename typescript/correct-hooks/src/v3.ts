@@ -112,7 +112,7 @@ export class SecretSigningKey {
     return new SecretSigningKey(kid, type, key);
   }
 
-  toJson(): string {
+  private toJson(): SecretSigningJwk {
     const jwk: SecretSigningJwk = {
       kid: this.kid,
       kty: "",
@@ -140,13 +140,13 @@ export class SecretSigningKey {
         break;
     }
 
-    return JSON.stringify(jwk);
+    return jwk;
   }
 
-  static fromJson(json: string): SecretSigningKey {
+  static fromJson(json: unknown): SecretSigningKey {
     let jwk: SecretSigningJwk;
     try {
-      jwk = SecretSigningJwkSchema.parse(JSON.parse(json));
+      jwk = SecretSigningJwkSchema.parse(json);
     } catch {
       throw new ParseSecretSigningKeyError("InvalidJson");
     }
@@ -209,7 +209,7 @@ export class SecretSigningKey {
   }
 
   toJSON(): unknown {
-    return JSON.parse(this.toJson());
+    return this.toJson();
   }
 
   private publicVerifyingKey(): PublicVerifyingKey {
@@ -346,17 +346,16 @@ export class PublicVerifyingKeySet {
     return new PublicVerifyingKeySet(keys);
   }
 
-  toJson(): string {
-    const jwks: PublicVerifyingJwks = {
+  private toJson(): PublicVerifyingJwks {
+    return {
       keys: this.keys.map((key) => key.toJwk()),
     };
-    return JSON.stringify(jwks);
   }
 
-  static fromJson(json: string): PublicVerifyingKeySet {
+  private static fromJson(json: unknown): PublicVerifyingKeySet {
     let partiallyParsedKeySet: z.infer<typeof PublicVerifyingKeySetPartialParseSchema>;
     try {
-      partiallyParsedKeySet = PublicVerifyingKeySetPartialParseSchema.parse(JSON.parse(json));
+      partiallyParsedKeySet = PublicVerifyingKeySetPartialParseSchema.parse(json);
     } catch {
       throw new ParsePublicVerifyingKeySetError("InvalidKeySet");
     }
@@ -383,7 +382,7 @@ export class PublicVerifyingKeySet {
   }
 
   toJSON(): unknown {
-    return JSON.parse(this.toJson());
+    return this.toJson();
   }
 }
 
@@ -395,7 +394,7 @@ export class PublicVerifyingKeySet {
  */
 export type ParsePublicVerifyingKeySetErrorName = "InvalidKeySet" | "DuplicateKeyId";
 
-/** Errors that can be thrown from {@link PublicVerifyingKeySet.fromJson}. */
+/** Errors that can be thrown when parsing a {@link PublicVerifyingKeySet}. */
 export class ParsePublicVerifyingKeySetError extends Error {
   constructor(override readonly name: ParsePublicVerifyingKeySetErrorName) {
     super(name);
@@ -413,12 +412,12 @@ class ParsePublicVerifyingKeyError extends Error {
 /**
  * The possible error names of a {@link ParseSecretSigningKeyError}.
  *
- * - `InvalidJson`: The json string for the key could not be parsed
+ * - `InvalidJson`: The json for the key could not be parsed
  * - `InvalidKey`: The key contains invalid data
  */
 export type ParseSecretSigningKeyErrorName = "InvalidJson" | "InvalidKey";
 
-/** Errors that can be thrown from {@link SecretSigningKey.fromJson}. */
+/** Errors that can be thrown when parsing a {@link SecretSigningKey}. */
 export class ParseSecretSigningKeyError extends Error {
   constructor(override readonly name: ParseSecretSigningKeyErrorName) {
     super(name);
@@ -804,7 +803,7 @@ export class Verifier {
     }
 
     try {
-      return PublicVerifyingKeySet.fromJson(keySetJson);
+      return PublicVerifyingKeySet["fromJson"](JSON.parse(keySetJson));
     } catch {
       throw new VerifyError("InvalidPublicVerifyingKey");
     }

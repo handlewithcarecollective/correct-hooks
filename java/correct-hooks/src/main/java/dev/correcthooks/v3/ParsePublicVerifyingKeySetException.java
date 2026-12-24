@@ -1,6 +1,6 @@
 package dev.correcthooks.v3;
 
-/** Errors that can be thrown from {@link PublicVerifyingKeySet#fromJson}. */
+/** Errors that can be thrown when parsing a {@link PublicVerifyingKeySet}. */
 public class ParsePublicVerifyingKeySetException extends Exception {
   private static final long serialVersionUID = 1L;
 

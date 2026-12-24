@@ -148,7 +148,7 @@ class SecretSigningKey:
     self._kid = kid
     self._key = key
 
-  def to_json(self) -> str:
+  def _to_json(self) -> dict[str, Any]:
     jwk = _SecretSigningJwk(kid=self._kid, kty="")
     match self._key:
       case Ed25519PrivateKey():
@@ -162,12 +162,12 @@ class SecretSigningKey:
         jwk.pub = _encode_base64(self._key.public_key().public_bytes_raw())
         jwk.priv = _encode_base64(self._key.private_bytes_raw())
 
-    return jwk.model_dump_json(exclude_none=True)
+    return jwk.model_dump(mode="json", exclude_none=True)
 
   @staticmethod
-  def from_json(json_string: str | bytes) -> SecretSigningKey:
+  def _from_json(value: Any) -> SecretSigningKey:
     try:
-      jwk = _SecretSigningJwk.model_validate_json(json_string)
+      jwk = _SecretSigningJwk.model_validate(value)
     except ValidationError as e:
       raise InvalidJson() from e
 
@@ -223,7 +223,7 @@ class SecretSigningKey:
       if isinstance(value, SecretSigningKey):
         return value
       try:
-        return SecretSigningKey.from_json(json.dumps(value))
+        return SecretSigningKey._from_json(value)
       except (InvalidJson, InvalidKey) as e:
         raise ValueError(type(e).__name__) from e
 
@@ -231,7 +231,7 @@ class SecretSigningKey:
       validate,
       json_schema_input_schema=core_schema.dict_schema(),
       serialization=core_schema.plain_serializer_function_ser_schema(
-        lambda key: json.loads(key.to_json()),
+        lambda key: key._to_json(),
         return_schema=core_schema.dict_schema(),
       ),
     )
@@ -338,15 +338,15 @@ class PublicVerifyingKeySet:
   def __init__(self, keys: list[_PublicVerifyingKey]) -> None:
     self._keys = keys
 
-  def to_json(self) -> str:
+  def _to_json(self) -> dict[str, Any]:
     jwks = _PublicVerifyingJwks(keys=[key.to_jwk() for key in self._keys])
-    return jwks.model_dump_json(exclude_none=True)
+    return jwks.model_dump(mode="json", exclude_none=True)
 
   @staticmethod
-  def from_json(json_string: str | bytes) -> PublicVerifyingKeySet:
+  def _from_json(value: Any) -> PublicVerifyingKeySet:
     try:
-      partially_parsed_key_set = _PublicVerifyingKeySetPartialParse.model_validate_json(
-        json_string
+      partially_parsed_key_set = _PublicVerifyingKeySetPartialParse.model_validate(
+        value
       )
     except ValidationError as e:
       raise InvalidKeySet() from e
@@ -377,7 +377,7 @@ class PublicVerifyingKeySet:
       if isinstance(value, PublicVerifyingKeySet):
         return value
       try:
-        return PublicVerifyingKeySet.from_json(json.dumps(value))
+        return PublicVerifyingKeySet._from_json(value)
       except (InvalidKeySet, DuplicateKeyId) as e:
         raise ValueError(type(e).__name__) from e
 
@@ -385,7 +385,7 @@ class PublicVerifyingKeySet:
       validate,
       json_schema_input_schema=core_schema.dict_schema(),
       serialization=core_schema.plain_serializer_function_ser_schema(
-        lambda key_set: json.loads(key_set.to_json()),
+        lambda key_set: key_set._to_json(),
         return_schema=core_schema.dict_schema(),
       ),
     )
@@ -400,7 +400,7 @@ class DuplicateKeyId(Exception):
 
 
 class InvalidJson(Exception):
-  """The json string for the key could not be parsed"""
+  """The json for the key could not be parsed"""
 
 
 class InvalidKey(Exception):
@@ -838,7 +838,7 @@ def _parse_public_verifying_key_set_response(
   except Exception as e:
     raise PublicVerifyingKeyRetrievalFailed() from e
   try:
-    return PublicVerifyingKeySet.from_json(key_set_json)
+    return PublicVerifyingKeySet._from_json(json.loads(key_set_json))
   except Exception as e:
     raise InvalidPublicVerifyingKey() from e
 

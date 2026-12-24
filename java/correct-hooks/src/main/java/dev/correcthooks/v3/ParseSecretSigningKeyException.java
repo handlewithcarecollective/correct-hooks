@@ -1,12 +1,12 @@
 package dev.correcthooks.v3;
 
-/** Errors that can be thrown from {@link SecretSigningKey#fromJson}. */
+/** Errors that can be thrown when parsing a {@link SecretSigningKey}. */
 public class ParseSecretSigningKeyException extends Exception {
   private static final long serialVersionUID = 1L;
 
   /** The possible kinds of a {@link ParseSecretSigningKeyException}. */
   public enum Kind {
-    /** The json string for the key could not be parsed */
+    /** The json for the key could not be parsed */
     INVALID_JSON,
     /** The key contains invalid data */
     INVALID_KEY

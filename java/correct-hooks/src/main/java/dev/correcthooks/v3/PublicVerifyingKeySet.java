@@ -2,7 +2,6 @@ package dev.correcthooks.v3;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
-import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -18,31 +17,19 @@ public final class PublicVerifyingKeySet {
     this.keys = keys;
   }
 
-  public String toJson() {
+  @JsonValue
+  private JsonNode toJson() {
     List<PublicVerifyingJwk> jwks = new ArrayList<>();
     for (PublicVerifyingKey key : keys) {
       jwks.add(key.toJwk());
     }
-    try {
-      return CorrectHooks.JSON_MAPPER.writeValueAsString(new PublicVerifyingJwks(jwks));
-    } catch (JsonProcessingException e) {
-      throw new IllegalStateException(e);
-    }
+    return CorrectHooks.JSON_MAPPER.valueToTree(new PublicVerifyingJwks(jwks));
   }
 
-  public static PublicVerifyingKeySet fromJson(String json)
+  @JsonCreator(mode = JsonCreator.Mode.DELEGATING)
+  private static PublicVerifyingKeySet fromJson(JsonNode json)
       throws ParsePublicVerifyingKeySetException {
-    JsonNode partiallyParsedKeySet;
-    try {
-      partiallyParsedKeySet = CorrectHooks.JSON_MAPPER.readTree(json);
-    } catch (JsonProcessingException e) {
-      throw new ParsePublicVerifyingKeySetException(
-          ParsePublicVerifyingKeySetException.Kind.INVALID_KEY_SET, e);
-    }
-    if (!partiallyParsedKeySet.isObject()
-        || partiallyParsedKeySet.size() != 1
-        || !partiallyParsedKeySet.has("keys")
-        || !partiallyParsedKeySet.get("keys").isArray()) {
+    if (!json.isObject() || json.size() != 1 || !json.has("keys") || !json.get("keys").isArray()) {
       throw new ParsePublicVerifyingKeySetException(
           ParsePublicVerifyingKeySetException.Kind.INVALID_KEY_SET);
     }
@@ -50,7 +37,7 @@ public final class PublicVerifyingKeySet {
     // Keys that have fields not in PublicVerifyingJwk or that are otherwise unsupported give
     // an error and are excluded.
     List<PublicVerifyingKey> parsedKeys = new ArrayList<>();
-    for (JsonNode key : partiallyParsedKeySet.get("keys")) {
+    for (JsonNode key : json.get("keys")) {
       try {
         parsedKeys.add(PublicVerifyingKey.fromJwk(key));
       } catch (ParsePublicVerifyingKeyException e) {
@@ -68,16 +55,5 @@ public final class PublicVerifyingKeySet {
     }
 
     return new PublicVerifyingKeySet(parsedKeys);
-  }
-
-  @JsonValue
-  private JsonNode toJsonNode() throws JsonProcessingException {
-    return CorrectHooks.JSON_MAPPER.readTree(toJson());
-  }
-
-  @JsonCreator(mode = JsonCreator.Mode.DELEGATING)
-  private static PublicVerifyingKeySet fromJsonNode(JsonNode value)
-      throws ParsePublicVerifyingKeySetException {
-    return fromJson(value.toString());
   }
 }

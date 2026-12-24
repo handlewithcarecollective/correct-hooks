@@ -166,7 +166,7 @@ internal abstract class SigningKeyMulti
 ///
 /// Must be kept secret and should only be held by the signer.
 /// </summary>
-[JsonConverter(typeof(SecretSigningKeyJsonConverter))]
+[JsonConverter(typeof(SecretSigningKey.Converter))]
 public sealed class SecretSigningKey
 {
   internal const int Ed25519SecretKeyLength = 32;
@@ -181,7 +181,7 @@ public sealed class SecretSigningKey
     Key = key;
   }
 
-  public string ToJson()
+  private JsonElement ToJson()
   {
     SecretSigningJwk jwk = Key switch
     {
@@ -204,10 +204,10 @@ public sealed class SecretSigningKey
       _ => throw new InvalidOperationException(),
     };
 
-    return JsonSerializer.Serialize(jwk);
+    return JsonSerializer.SerializeToElement(jwk);
   }
 
-  public static SecretSigningKey FromJson(string json)
+  private static SecretSigningKey FromJson(JsonElement json)
   {
     SecretSigningJwk? jwk;
     try
@@ -300,26 +300,25 @@ public sealed class SecretSigningKey
     }
     return data;
   }
-}
 
-internal sealed class SecretSigningKeyJsonConverter : JsonConverter<SecretSigningKey>
-{
-  public override void Write(Utf8JsonWriter writer, SecretSigningKey value, JsonSerializerOptions options)
+  internal sealed class Converter : JsonConverter<SecretSigningKey>
   {
-    using JsonDocument document = JsonDocument.Parse(value.ToJson());
-    document.RootElement.WriteTo(writer);
-  }
-
-  public override SecretSigningKey Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
-  {
-    using JsonDocument document = JsonDocument.ParseValue(ref reader);
-    try
+    public override void Write(Utf8JsonWriter writer, SecretSigningKey value, JsonSerializerOptions options)
     {
-      return SecretSigningKey.FromJson(document.RootElement.GetRawText());
+      value.ToJson().WriteTo(writer);
     }
-    catch (ParseSecretSigningKeyException e)
+
+    public override SecretSigningKey Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
-      throw new JsonException(e.Message, e);
+      using JsonDocument document = JsonDocument.ParseValue(ref reader);
+      try
+      {
+        return FromJson(document.RootElement);
+      }
+      catch (ParseSecretSigningKeyException e)
+      {
+        throw new JsonException(e.Message, e);
+      }
     }
   }
 }
@@ -576,7 +575,7 @@ internal sealed class PublicVerifyingKey
 }
 
 /// <summary>A set of public keys used to verify signed requests.</summary>
-[JsonConverter(typeof(PublicVerifyingKeySetJsonConverter))]
+[JsonConverter(typeof(PublicVerifyingKeySet.Converter))]
 public sealed class PublicVerifyingKeySet
 {
   internal IReadOnlyList<PublicVerifyingKey> Keys { get; }
@@ -586,25 +585,23 @@ public sealed class PublicVerifyingKeySet
     Keys = keys;
   }
 
-  public string ToJson()
+  private JsonElement ToJson()
   {
     var jwks = new PublicVerifyingJwks { Keys = Keys.Select(key => key.ToJwk()).ToList() };
-    return JsonSerializer.Serialize(jwks);
+    return JsonSerializer.SerializeToElement(jwks);
   }
 
-  public static PublicVerifyingKeySet FromJson(string json)
+  private static PublicVerifyingKeySet FromJson(JsonElement json)
   {
     try
     {
-      using JsonDocument document = JsonDocument.Parse(json);
-      JsonElement root = document.RootElement;
-      if (root.ValueKind != JsonValueKind.Object)
+      if (json.ValueKind != JsonValueKind.Object)
       {
         throw new ParsePublicVerifyingKeySetException(ParsePublicVerifyingKeySetErrorKind.InvalidKeySet);
       }
       JsonElement? keys = null;
       int propertyCount = 0;
-      foreach (JsonProperty property in root.EnumerateObject())
+      foreach (JsonProperty property in json.EnumerateObject())
       {
         propertyCount++;
         if (property.NameEquals("keys"))
@@ -652,26 +649,25 @@ public sealed class PublicVerifyingKeySet
       throw new ParsePublicVerifyingKeySetException(ParsePublicVerifyingKeySetErrorKind.InvalidKeySet, e);
     }
   }
-}
 
-internal sealed class PublicVerifyingKeySetJsonConverter : JsonConverter<PublicVerifyingKeySet>
-{
-  public override void Write(Utf8JsonWriter writer, PublicVerifyingKeySet value, JsonSerializerOptions options)
+  internal sealed class Converter : JsonConverter<PublicVerifyingKeySet>
   {
-    using JsonDocument document = JsonDocument.Parse(value.ToJson());
-    document.RootElement.WriteTo(writer);
-  }
-
-  public override PublicVerifyingKeySet Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
-  {
-    using JsonDocument document = JsonDocument.ParseValue(ref reader);
-    try
+    public override void Write(Utf8JsonWriter writer, PublicVerifyingKeySet value, JsonSerializerOptions options)
     {
-      return PublicVerifyingKeySet.FromJson(document.RootElement.GetRawText());
+      value.ToJson().WriteTo(writer);
     }
-    catch (ParsePublicVerifyingKeySetException e)
+
+    public override PublicVerifyingKeySet Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
-      throw new JsonException(e.Message, e);
+      using JsonDocument document = JsonDocument.ParseValue(ref reader);
+      try
+      {
+        return FromJson(document.RootElement);
+      }
+      catch (ParsePublicVerifyingKeySetException e)
+      {
+        throw new JsonException(e.Message, e);
+      }
     }
   }
 }
@@ -685,7 +681,7 @@ public enum ParsePublicVerifyingKeySetErrorKind
   DuplicateKeyId,
 }
 
-/// <summary>Errors that can be thrown from <see cref="PublicVerifyingKeySet.FromJson"/>.</summary>
+/// <summary>Errors that can be thrown when parsing a <see cref="PublicVerifyingKeySet"/>.</summary>
 public sealed class ParsePublicVerifyingKeySetException : Exception
 {
   public ParsePublicVerifyingKeySetErrorKind Kind { get; }
@@ -715,14 +711,14 @@ internal sealed class ParsePublicVerifyingKeyException : Exception
 
 public enum ParseSecretSigningKeyErrorKind
 {
-  /// <summary>The json string for the key could not be parsed</summary>
+  /// <summary>The json for the key could not be parsed</summary>
   InvalidJson,
 
   /// <summary>The key contains invalid data</summary>
   InvalidKey,
 }
 
-/// <summary>Errors that can be thrown from <see cref="SecretSigningKey.FromJson"/>.</summary>
+/// <summary>Errors that can be thrown when parsing a <see cref="SecretSigningKey"/>.</summary>
 public sealed class ParseSecretSigningKeyException : Exception
 {
   public ParseSecretSigningKeyErrorKind Kind { get; }
@@ -1198,9 +1194,10 @@ public sealed class Verifier
 
     try
     {
-      return PublicVerifyingKeySet.FromJson(keySetJson);
+      return JsonSerializer.Deserialize<PublicVerifyingKeySet>(keySetJson)
+        ?? throw new VerifyException(VerifyErrorKind.InvalidPublicVerifyingKey);
     }
-    catch (ParsePublicVerifyingKeySetException e)
+    catch (JsonException e)
     {
       throw new VerifyException(VerifyErrorKind.InvalidPublicVerifyingKey, e);
     }

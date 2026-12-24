@@ -94,7 +94,7 @@ app.post("/generate_secret_signing_key", async (c) => {
 app.post("/create_public_verifying_key_set", async (c) => {
   const request = await c.req.json<CreatePublicVerifyingKeySetRequest>();
   try {
-    const keys = request.keys.map((key) => SecretSigningKey.fromJson(JSON.stringify(key)));
+    const keys = request.keys.map((key) => SecretSigningKey.fromJson(key));
     const result = createPublicVerifyingKeySet(keys);
     return c.json(ok(result));
   } catch (err) {
@@ -107,7 +107,7 @@ app.post("/create_public_verifying_key_set", async (c) => {
 
 app.post("/sign", async (c) => {
   const request = await c.req.json<SignRequest>();
-  const signingKey = SecretSigningKey.fromJson(JSON.stringify(request.signingKey));
+  const signingKey = SecretSigningKey.fromJson(request.signingKey);
   try {
     const body = decodeBase64(request.body);
     const result = sign({
@@ -128,9 +128,7 @@ app.post("/sign", async (c) => {
 
 app.post("/verify_with_time", async (c) => {
   const request = await c.req.json<VerifyWithTimeRequest>();
-  const publicVerifyingKeySet = PublicVerifyingKeySet.fromJson(
-    JSON.stringify(request.publicVerifyingKeySet),
-  );
+  const publicVerifyingKeySet = PublicVerifyingKeySet["fromJson"](request.publicVerifyingKeySet);
   try {
     const body = decodeBase64(request.body);
     const result = verifyWithTime(

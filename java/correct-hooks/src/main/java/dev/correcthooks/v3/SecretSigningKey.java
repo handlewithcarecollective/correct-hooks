@@ -26,7 +26,8 @@ public final class SecretSigningKey {
     this.key = key;
   }
 
-  public String toJson() {
+  @JsonValue
+  private JsonNode toJson() {
     String kty;
     String crv = null;
     String alg = null;
@@ -48,18 +49,15 @@ public final class SecretSigningKey {
       privateKey = CorrectHooks.encodeBase64(signingKey.getSeed());
     }
 
-    try {
-      return CorrectHooks.JSON_MAPPER.writeValueAsString(
-          new SecretSigningJwk(kid, kty, crv, alg, x, null, d, publicKey, privateKey));
-    } catch (JsonProcessingException e) {
-      throw new IllegalStateException(e);
-    }
+    return CorrectHooks.JSON_MAPPER.valueToTree(
+        new SecretSigningJwk(kid, kty, crv, alg, x, null, d, publicKey, privateKey));
   }
 
-  public static SecretSigningKey fromJson(String json) throws ParseSecretSigningKeyException {
+  @JsonCreator(mode = JsonCreator.Mode.DELEGATING)
+  private static SecretSigningKey fromJson(JsonNode json) throws ParseSecretSigningKeyException {
     SecretSigningJwk jwk;
     try {
-      jwk = CorrectHooks.JSON_MAPPER.readValue(json, SecretSigningJwk.class);
+      jwk = CorrectHooks.JSON_MAPPER.treeToValue(json, SecretSigningJwk.class);
     } catch (JsonProcessingException e) {
       throw new ParseSecretSigningKeyException(ParseSecretSigningKeyException.Kind.INVALID_JSON, e);
     }
@@ -116,17 +114,6 @@ public final class SecretSigningKey {
               ((SigningKeyMulti.MlDsa44) key).key.getPublicKeyParameters());
     }
     return new PublicVerifyingKey(kid, verifyingKey);
-  }
-
-  @JsonValue
-  private JsonNode toJsonNode() throws JsonProcessingException {
-    return CorrectHooks.JSON_MAPPER.readTree(toJson());
-  }
-
-  @JsonCreator(mode = JsonCreator.Mode.DELEGATING)
-  private static SecretSigningKey fromJsonNode(JsonNode value)
-      throws ParseSecretSigningKeyException {
-    return fromJson(value.toString());
   }
 
   private static byte[] decode(String field, int length) throws ParseSecretSigningKeyException {

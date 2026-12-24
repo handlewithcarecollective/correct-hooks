@@ -98,7 +98,7 @@ pub struct SecretSigningKey {
 }
 
 impl SecretSigningKey {
-  pub fn to_json(&self) -> String {
+  fn to_json(&self) -> serde_json::Value {
     let mut jwk = SecretSigningJwk {
       kid: self.kid,
       kty: String::new(),
@@ -150,12 +150,12 @@ impl SecretSigningKey {
       }
     }
 
-    serde_json::to_string(&jwk).unwrap()
+    serde_json::to_value(jwk).unwrap()
   }
 
-  pub fn from_json(json: &str) -> Result<SecretSigningKey, ParseSecretSigningKeyError> {
+  fn from_json(json: serde_json::Value) -> Result<SecretSigningKey, ParseSecretSigningKeyError> {
     let jwk: SecretSigningJwk =
-      serde_json::from_str(json).map_err(|_| ParseSecretSigningKeyError::InvalidJson)?;
+      serde_json::from_value(json).map_err(|_| ParseSecretSigningKeyError::InvalidJson)?;
     let decode = |field: &Option<String>| -> Result<Vec<u8>, ParseSecretSigningKeyError> {
       decode_base64(
         field
@@ -260,16 +260,14 @@ impl SecretSigningKey {
 
 impl Serialize for SecretSigningKey {
   fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-    serde_json::from_str::<serde_json::Value>(&self.to_json())
-      .map_err(serde::ser::Error::custom)?
-      .serialize(serializer)
+    self.to_json().serialize(serializer)
   }
 }
 
 impl<'de> Deserialize<'de> for SecretSigningKey {
   fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
     let value = serde_json::Value::deserialize(deserializer)?;
-    SecretSigningKey::from_json(&value.to_string())
+    SecretSigningKey::from_json(value)
       .map_err(|err| serde::de::Error::custom(format!("{err:?}")))
   }
 }
@@ -410,14 +408,16 @@ pub struct PublicVerifyingKeySet {
 }
 
 impl PublicVerifyingKeySet {
-  pub fn to_json(&self) -> String {
+  fn to_json(&self) -> serde_json::Value {
     let jwks = PublicVerifyingJwks {
       keys: self.keys.iter().map(|key| key.to_jwk()).collect(),
     };
-    serde_json::to_string(&jwks).unwrap()
+    serde_json::to_value(jwks).unwrap()
   }
 
-  pub fn from_json(json: &str) -> Result<PublicVerifyingKeySet, ParsePublicVerifyingKeySetError> {
+  fn from_json(
+    json: serde_json::Value,
+  ) -> Result<PublicVerifyingKeySet, ParsePublicVerifyingKeySetError> {
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     struct PublicVerifyingKeySetPartialParse {
@@ -425,7 +425,7 @@ impl PublicVerifyingKeySet {
     }
 
     let partially_parsed_key_set =
-      serde_json::from_str::<PublicVerifyingKeySetPartialParse>(json)
+      serde_json::from_value::<PublicVerifyingKeySetPartialParse>(json)
         .map_err(|_| ParsePublicVerifyingKeySetError::InvalidKeySet)?;
 
     // Keys that have fields not in PublicVerifyingJwk or that are otherwise unsupported give 
@@ -451,21 +451,19 @@ impl PublicVerifyingKeySet {
 
 impl Serialize for PublicVerifyingKeySet {
   fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-    serde_json::from_str::<serde_json::Value>(&self.to_json())
-      .map_err(serde::ser::Error::custom)?
-      .serialize(serializer)
+    self.to_json().serialize(serializer)
   }
 }
 
 impl<'de> Deserialize<'de> for PublicVerifyingKeySet {
   fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
     let value = serde_json::Value::deserialize(deserializer)?;
-    PublicVerifyingKeySet::from_json(&value.to_string())
+    PublicVerifyingKeySet::from_json(value)
       .map_err(|err| serde::de::Error::custom(format!("{err:?}")))
   }
 }
 
-/// Errors that can be returned from [`PublicVerifyingKeySet::from_json`].
+/// Errors that can be returned when parsing a [`PublicVerifyingKeySet`].
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq)]
 pub enum ParsePublicVerifyingKeySetError {
@@ -482,11 +480,11 @@ enum ParsePublicVerifyingKeyError {
 }
 
 
-/// Errors that can be returned from [`SecretSigningKey::from_json`].
+/// Errors that can be returned when parsing a [`SecretSigningKey`].
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq)]
 pub enum ParseSecretSigningKeyError {
-  /// The json string for the key could not be parsed
+  /// The json for the key could not be parsed
   InvalidJson,
   /// The key contains invalid data
   InvalidKey,

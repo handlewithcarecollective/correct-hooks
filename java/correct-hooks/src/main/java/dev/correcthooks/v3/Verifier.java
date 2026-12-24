@@ -1,5 +1,6 @@
 package dev.correcthooks.v3;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import java.net.URL;
 import java.util.ArrayList;
 import java.util.UUID;
@@ -184,12 +185,18 @@ public final class Verifier {
     }
 
     return response.thenApply(keySetJson -> {
+      PublicVerifyingKeySet keySet;
       try {
-        return PublicVerifyingKeySet.fromJson(keySetJson);
-      } catch (ParsePublicVerifyingKeySetException e) {
+        keySet = CorrectHooks.JSON_MAPPER.readValue(keySetJson, PublicVerifyingKeySet.class);
+      } catch (JsonProcessingException e) {
         throw new CompletionException(
             new VerifyException(VerifyException.Kind.INVALID_PUBLIC_VERIFYING_KEY, e));
       }
+      if (keySet == null) {
+        throw new CompletionException(
+            new VerifyException(VerifyException.Kind.INVALID_PUBLIC_VERIFYING_KEY));
+      }
+      return keySet;
     });
   }
 
