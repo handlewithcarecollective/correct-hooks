@@ -80,8 +80,11 @@ struct PublicVerifyingJwks {
 enum SigningKeyMulti {
   Ed25519(ed25519_dalek::SigningKey),
   MlDsa44(ml_dsa::SigningKey<ml_dsa::MlDsa44>),
+  #[cfg(feature = "unsupported-algorithms")]
   Ed448(ed448_goldilocks::SigningKey),
+  #[cfg(feature = "unsupported-algorithms")]
   Es384(p384::ecdsa::SigningKey),
+  #[cfg(feature = "unsupported-algorithms")]
   Es512(p521::ecdsa::SigningKey),
 }
 
@@ -120,12 +123,14 @@ impl SecretSigningKey {
         jwk.public = Some(encode_base64(&ml_dsa::Keypair::verifying_key(key).encode()));
         jwk.private = Some(encode_base64(&key.to_seed()));
       }
+      #[cfg(feature = "unsupported-algorithms")]
       SigningKeyMulti::Ed448(key) => {
         jwk.kty = "OKP".to_string();
         jwk.crv = Some("Ed448".to_string());
         jwk.x = Some(encode_base64(key.verifying_key().as_bytes()));
         jwk.d = Some(encode_base64(key.as_bytes()));
       }
+      #[cfg(feature = "unsupported-algorithms")]
       SigningKeyMulti::Es384(key) => {
         let point = key.verifying_key().to_sec1_point(false);
         jwk.kty = "EC".to_string();
@@ -134,6 +139,7 @@ impl SecretSigningKey {
         jwk.y = point.y().map(|y| encode_base64(y));
         jwk.d = Some(encode_base64(&key.to_bytes()));
       }
+      #[cfg(feature = "unsupported-algorithms")]
       SigningKeyMulti::Es512(key) => {
         let point = key.verifying_key().to_sec1_point(false);
         jwk.kty = "EC".to_string();
@@ -175,54 +181,61 @@ impl SecretSigningKey {
     let crv = jwk.crv.as_deref();
     let alg = jwk.alg.as_deref();
 
-    let key: SigningKeyMulti;
-    if kty == "OKP" && crv == Some("Ed25519") && alg.is_none() {
-      let d: [u8; 32] = decode(&jwk.d)?
-        .try_into()
-        .map_err(|_| ParseSecretSigningKeyError::InvalidKey)?;
-      let signing_key = ed25519_dalek::SigningKey::from_bytes(&d);
-      if VerifyingKeyMulti::Ed25519(signing_key.verifying_key()) != claimed_verifying_key.key {
-        return Err(ParseSecretSigningKeyError::InvalidKey);
+    let key = match (kty, crv, alg) {
+      ("OKP", Some("Ed25519"), None) => {
+        let d: [u8; 32] = decode(&jwk.d)?
+          .try_into()
+          .map_err(|_| ParseSecretSigningKeyError::InvalidKey)?;
+        let signing_key = ed25519_dalek::SigningKey::from_bytes(&d);
+        if VerifyingKeyMulti::Ed25519(signing_key.verifying_key()) != claimed_verifying_key.key {
+          return Err(ParseSecretSigningKeyError::InvalidKey);
+        }
+        SigningKeyMulti::Ed25519(signing_key)
       }
-      key = SigningKeyMulti::Ed25519(signing_key);
-    } else if kty == "OKP" && crv == Some("Ed448") && alg.is_none() {
-      let d = decode(&jwk.d)?;
-      let signing_key = ed448_goldilocks::SigningKey::try_from(d.as_slice())
-        .map_err(|_| ParseSecretSigningKeyError::InvalidKey)?;
-      if VerifyingKeyMulti::Ed448(signing_key.verifying_key()) != claimed_verifying_key.key {
-        return Err(ParseSecretSigningKeyError::InvalidKey);
+      ("AKP", None, Some("ML-DSA-44")) => {
+        let private = decode(&jwk.private)?;
+        let seed = ml_dsa::Seed::try_from(private.as_slice())
+          .map_err(|_| ParseSecretSigningKeyError::InvalidKey)?;
+        let signing_key = ml_dsa::SigningKey::<ml_dsa::MlDsa44>::from_seed(&seed);
+        if VerifyingKeyMulti::MlDsa44(ml_dsa::Keypair::verifying_key(&signing_key))
+          != claimed_verifying_key.key
+        {
+          return Err(ParseSecretSigningKeyError::InvalidKey);
+        }
+        SigningKeyMulti::MlDsa44(signing_key)
       }
-      key = SigningKeyMulti::Ed448(signing_key);
-    } else if kty == "EC" && crv == Some("P-384") && alg.is_none() {
-      let d = decode(&jwk.d)?;
-      let signing_key = p384::ecdsa::SigningKey::from_slice(&d)
-        .map_err(|_| ParseSecretSigningKeyError::InvalidKey)?;
-      if VerifyingKeyMulti::Es384(*signing_key.verifying_key()) != claimed_verifying_key.key {
-        return Err(ParseSecretSigningKeyError::InvalidKey);
+      #[cfg(feature = "unsupported-algorithms")]
+      ("OKP", Some("Ed448"), None) => {
+        let d = decode(&jwk.d)?;
+        let signing_key = ed448_goldilocks::SigningKey::try_from(d.as_slice())
+          .map_err(|_| ParseSecretSigningKeyError::InvalidKey)?;
+        if VerifyingKeyMulti::Ed448(signing_key.verifying_key()) != claimed_verifying_key.key {
+          return Err(ParseSecretSigningKeyError::InvalidKey);
+        }
+        SigningKeyMulti::Ed448(signing_key)
       }
-      key = SigningKeyMulti::Es384(signing_key);
-    } else if kty == "EC" && crv == Some("P-521") && alg.is_none() {
-      let d = decode(&jwk.d)?;
-      let signing_key = p521::ecdsa::SigningKey::from_slice(&d)
-        .map_err(|_| ParseSecretSigningKeyError::InvalidKey)?;
-      if VerifyingKeyMulti::Es512(*signing_key.verifying_key()) != claimed_verifying_key.key {
-        return Err(ParseSecretSigningKeyError::InvalidKey);
+      #[cfg(feature = "unsupported-algorithms")]
+      ("EC", Some("P-384"), None) => {
+        let d = decode(&jwk.d)?;
+        let signing_key = p384::ecdsa::SigningKey::from_slice(&d)
+          .map_err(|_| ParseSecretSigningKeyError::InvalidKey)?;
+        if VerifyingKeyMulti::Es384(*signing_key.verifying_key()) != claimed_verifying_key.key {
+          return Err(ParseSecretSigningKeyError::InvalidKey);
+        }
+        SigningKeyMulti::Es384(signing_key)
       }
-      key = SigningKeyMulti::Es512(signing_key);
-    } else if kty == "AKP" && crv.is_none() && alg == Some("ML-DSA-44") {
-      let private = decode(&jwk.private)?;
-      let seed = ml_dsa::Seed::try_from(private.as_slice())
-        .map_err(|_| ParseSecretSigningKeyError::InvalidKey)?;
-      let signing_key = ml_dsa::SigningKey::<ml_dsa::MlDsa44>::from_seed(&seed);
-      if VerifyingKeyMulti::MlDsa44(ml_dsa::Keypair::verifying_key(&signing_key))
-        != claimed_verifying_key.key
-      {
-        return Err(ParseSecretSigningKeyError::InvalidKey);
+      #[cfg(feature = "unsupported-algorithms")]
+      ("EC", Some("P-521"), None) => {
+        let d = decode(&jwk.d)?;
+        let signing_key = p521::ecdsa::SigningKey::from_slice(&d)
+          .map_err(|_| ParseSecretSigningKeyError::InvalidKey)?;
+        if VerifyingKeyMulti::Es512(*signing_key.verifying_key()) != claimed_verifying_key.key {
+          return Err(ParseSecretSigningKeyError::InvalidKey);
+        }
+        SigningKeyMulti::Es512(signing_key)
       }
-      key = SigningKeyMulti::MlDsa44(signing_key);
-    } else {
-      return Err(ParseSecretSigningKeyError::InvalidKey);
-    }
+      _ => return Err(ParseSecretSigningKeyError::InvalidKey),
+    };
     
     Ok(SecretSigningKey { kid: jwk.kid, key })
   }
@@ -233,8 +246,11 @@ impl SecretSigningKey {
       SigningKeyMulti::MlDsa44(key) => {
         VerifyingKeyMulti::MlDsa44(ml_dsa::Keypair::verifying_key(key))
       }
+      #[cfg(feature = "unsupported-algorithms")]
       SigningKeyMulti::Ed448(key) => VerifyingKeyMulti::Ed448(key.verifying_key()),
+      #[cfg(feature = "unsupported-algorithms")]
       SigningKeyMulti::Es384(key) => VerifyingKeyMulti::Es384(*key.verifying_key()),
+      #[cfg(feature = "unsupported-algorithms")]
       SigningKeyMulti::Es512(key) => VerifyingKeyMulti::Es512(*key.verifying_key()),
     };
     PublicVerifyingKey { kid: self.kid, key }
@@ -641,11 +657,14 @@ fn sign_message(secret_signing_key: &SecretSigningKey, signature_message: &[u8])
       let signature: ml_dsa::Signature<ml_dsa::MlDsa44> = key.sign(signature_message);
       signature.to_bytes().to_vec()
     }
+    #[cfg(feature = "unsupported-algorithms")]
     SigningKeyMulti::Ed448(key) => key.sign_raw(signature_message).to_bytes().to_vec(),
+    #[cfg(feature = "unsupported-algorithms")]
     SigningKeyMulti::Es384(key) => {
       let signature: p384::ecdsa::Signature = key.sign(signature_message);
       signature.to_bytes().to_vec()
     }
+    #[cfg(feature = "unsupported-algorithms")]
     SigningKeyMulti::Es512(key) => {
       let signature: p521::ecdsa::Signature = key.sign(signature_message);
       signature.to_bytes().to_vec()

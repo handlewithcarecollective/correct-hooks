@@ -10,6 +10,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Retrieves the public verifying key set JSON over HTTP.
@@ -36,14 +37,22 @@ final class KeySetFetcher {
           new IOException("Invalid public verifying key set url", e));
     }
 
-    return CLIENT
-        .sendAsync(request, HttpResponse.BodyHandlers.ofByteArray())
+    CompletableFuture<HttpResponse<byte[]>> pending =
+        CLIENT.sendAsync(request, HttpResponse.BodyHandlers.ofByteArray());
+
+    return pending
         .thenApply(response -> {
           if (response.statusCode() != 200) {
             throw new CompletionException(
                 new IOException("Unexpected status code " + response.statusCode()));
           }
           return new String(response.body(), StandardCharsets.UTF_8);
+        })
+        .orTimeout(timeoutMillis, TimeUnit.MILLISECONDS)
+        .whenCompleteAsync((body, error) -> {
+          if (error != null) {
+            pending.cancel(true);
+          }
         });
   }
 }

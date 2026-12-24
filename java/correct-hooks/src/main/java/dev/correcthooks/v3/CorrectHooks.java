@@ -196,8 +196,13 @@ public final class CorrectHooks {
     String correctHooksSignature = args.correctHooksSignature;
     byte[] requestBody = args.requestBody;
 
-    String signatureComponentsEncoded =
-        splitVersionedHeader(correctHooksSignature).get(SIGNATURE_VERSION);
+    String signatureComponentsEncoded;
+    try {
+      signatureComponentsEncoded =
+          splitVersionedHeader(correctHooksSignature).get(SIGNATURE_VERSION);
+    } catch (Exception e) {
+      throw new VerifyException(VerifyException.Kind.INVALID_SIGNATURE, e);
+    }
     if (signatureComponentsEncoded == null) {
       throw new VerifyException(VerifyException.Kind.INVALID_SIGNATURE);
     }

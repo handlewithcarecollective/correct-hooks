@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 
-# gcloud compute ssh $CORE_VM_INSTANCE_NAME --command="ps aux | grep \"[C]LOUDBURST_API_INSTANCE_ID $API_INSTANCE_ID\" | awk '{print \$2}' | xargs kill"
+: "${JAVA8_HOME:?must be set to a Java 8 install}"
+: "${JAVA11_HOME:?must be set to a Java 11 install}"
 
 ./scripts/individual-scripts/java-build.sh
+./scripts/individual-scripts/csharp-build.sh
 
 nohup "./scripts/individual-scripts/v1/rust-test-server.sh" > /dev/null 2>&1 &
 nohup "./scripts/individual-scripts/v1/python-async-test-server.sh" > /dev/null 2>&1 &
@@ -23,4 +25,4 @@ nohup "./scripts/individual-scripts/v3/python-sync-test-server.sh" > /dev/null 2
 nohup "./scripts/individual-scripts/v3/typescript-test-server.sh" > /dev/null 2>&1 &
 nohup "./scripts/individual-scripts/v3/java8-test-server.sh" > /dev/null 2>&1 &
 nohup "./scripts/individual-scripts/v3/java11-test-server.sh" > /dev/null 2>&1 &
-# nohup "./scripts/individual-scripts/v3/csharp-test-server.sh" > /dev/null 2>&1 &
+nohup "./scripts/individual-scripts/v3/csharp-test-server.sh" > /dev/null 2>&1 &

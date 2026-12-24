@@ -23,6 +23,9 @@ switch (version)
   case "v2":
     await V2Server.RunAsync(int.Parse(port));
     break;
+  case "v3":
+    await V3Server.RunAsync(int.Parse(port));
+    break;
   default:
-    throw new ArgumentException("Missing or invalid version: pass --version v1 or v2");
+    throw new ArgumentException("Missing or invalid version: pass --version v2 or v3");
 }

@@ -9,9 +9,9 @@ import {
 } from "node:crypto";
 
 import { Buffer } from "node:buffer";
+import { types } from "node:util";
 import { Mutex } from "async-mutex";
 
-import * as uuid from "uuid";
 import { z } from "zod";
 
 /** The signature version produced by this version of the library. */
@@ -66,10 +66,8 @@ interface PublicVerifyingJwks {
   keys: PublicVerifyingJwk[];
 }
 
-const KeyIdSchema = z
-  .string()
-  .refine(uuid.validate)
-  .transform((kid) => kid.toLowerCase());
+const UuidSchema = z.uuid().toLowerCase();
+const UuidV4Schema = z.uuidv4().toLowerCase();
 
 const OptionalStringSchema = z
   .string()
@@ -77,7 +75,7 @@ const OptionalStringSchema = z
   .transform((value) => value ?? undefined);
 
 const SecretSigningJwkSchema = z.object({
-  kid: KeyIdSchema,
+  kid: UuidSchema,
   kty: z.string(),
   crv: OptionalStringSchema,
   alg: OptionalStringSchema,
@@ -89,7 +87,7 @@ const SecretSigningJwkSchema = z.object({
 });
 
 const PublicVerifyingJwkSchema = z.strictObject({
-  kid: KeyIdSchema,
+  kid: UuidSchema,
   kty: z.string(),
   crv: OptionalStringSchema,
   alg: OptionalStringSchema,
@@ -443,6 +441,12 @@ interface SignatureHeaderComponents {
   signature: Buffer;
 }
 
+const SignatureHeaderComponentsSchema = z.object({
+  webhookId: UuidSchema,
+  keyId: UuidSchema,
+  signedAt: z.coerce.number().int().nonnegative(),
+});
+
 /**
  * The possible error names of a {@link CreatePublicVerifyingKeySetError}.
  *
@@ -483,6 +487,14 @@ export interface SignArgs {
   secretSigningKey: SecretSigningKey;
 }
 
+const SignArgsSchema = z.object({
+  webhookId: UuidV4Schema,
+  targetId: UuidV4Schema,
+  method: z.string().refine(isValidHttpMethod),
+  requestBody: z.custom<Uint8Array>(types.isUint8Array),
+  secretSigningKey: z.custom<SecretSigningKey>((value) => value instanceof SecretSigningKey),
+});
+
 /**
  * The possible error names of a {@link SignError}.
  *
@@ -508,6 +520,13 @@ export interface VerifyArgs {
   /** The raw unparsed request body as bytes. */
   requestBody: Uint8Array;
 }
+
+const VerifyArgsSchema = z.object({
+  targetId: UuidSchema,
+  method: z.string(),
+  correctHooksSignature: z.string(),
+  requestBody: z.custom<Uint8Array>(types.isUint8Array),
+});
 
 /** Validated request data. */
 export interface VerifiedData {
@@ -612,22 +631,13 @@ function signMessage(secretSigningKey: SecretSigningKey, signatureMessage: Buffe
  * @throws {@link SignError} if the arguments are invalid.
  */
 export function sign(args: SignArgs): string {
-  const { method, requestBody, secretSigningKey } = args;
-
-  if (!uuid.validate(args.webhookId) || uuid.version(args.webhookId) !== 4) {
+  let parsedArgs: SignArgs;
+  try {
+    parsedArgs = SignArgsSchema.parse(args);
+  } catch {
     throw new SignError("InvalidArgs");
   }
-
-  if (!uuid.validate(args.targetId) || uuid.version(args.targetId) !== 4) {
-    throw new SignError("InvalidArgs");
-  }
-
-  const webhookId = args.webhookId.toLowerCase();
-  const targetId = args.targetId.toLowerCase();
-
-  if (!isValidHttpMethod(method)) {
-    throw new SignError("InvalidArgs");
-  }
+  const { webhookId, targetId, method, requestBody, secretSigningKey } = parsedArgs;
 
   const keyId = secretSigningKey["kid"];
   const signedAt = secondsSinceUnixEpoch();
@@ -810,7 +820,13 @@ export function verifyWithTime(
   publicVerifyingKeySet: PublicVerifyingKeySet,
   now: number,
 ): VerifiedData {
-  const { targetId, method, correctHooksSignature, requestBody } = args;
+  let parsedArgs: VerifyArgs;
+  try {
+    parsedArgs = VerifyArgsSchema.parse(args);
+  } catch {
+    throw new VerifyError("InvalidSignature");
+  }
+  const { targetId, method, correctHooksSignature, requestBody } = parsedArgs;
 
   let encodedSignatureComponents: string | undefined;
   try {
@@ -938,9 +954,11 @@ function decodeSignatureHeader(encodedSignatureComponents: string): SignatureHea
   if (components.length !== 4) {
     throw "Invalid component count";
   }
-  const webhookId = decodeBase64ToString(components[0] as string);
-  const keyId = decodeBase64ToString(components[1] as string);
-  const signedAt = parseInt(decodeBase64ToString(components[2] as string));
+  const { webhookId, keyId, signedAt } = SignatureHeaderComponentsSchema.parse({
+    webhookId: decodeBase64ToString(components[0] as string),
+    keyId: decodeBase64ToString(components[1] as string),
+    signedAt: decodeBase64ToString(components[2] as string),
+  });
   const signature = decodeBase64(components[3] as string);
   return { webhookId, keyId, signedAt, signature };
 }

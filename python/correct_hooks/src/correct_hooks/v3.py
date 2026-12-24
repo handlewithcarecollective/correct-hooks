@@ -106,7 +106,7 @@ class Algorithm(StrEnum):
 
 
 class _SecretSigningJwk(CamelCaseBaseModel):
-  kid: UUID4 = Field(strict=False)
+  kid: uuid.UUID = Field(strict=False)
   kty: str
   crv: str | None = None
   alg: str | None = None
@@ -120,7 +120,7 @@ class _SecretSigningJwk(CamelCaseBaseModel):
 class _PublicVerifyingJwk(CamelCaseBaseModel):
   model_config = ConfigDict(extra="forbid")
 
-  kid: UUID4 = Field(strict=False)
+  kid: uuid.UUID = Field(strict=False)
   kty: str
   crv: str | None = None
   alg: str | None = None
@@ -408,10 +408,10 @@ class InvalidKey(Exception):
 
 
 class _SignatureMessageComponents(CamelCaseBaseModel):
-  webhook_id: UUID4 = Field(strict=False)
-  key_id: UUID4 = Field(strict=False)
+  webhook_id: uuid.UUID = Field(strict=False)
+  key_id: uuid.UUID = Field(strict=False)
   signed_at: int
-  target_id: UUID4 = Field(strict=False)
+  target_id: uuid.UUID = Field(strict=False)
   method: str
   request_body: bytes
 
@@ -419,8 +419,8 @@ class _SignatureMessageComponents(CamelCaseBaseModel):
 class _SignatureHeaderComponents(CamelCaseBaseModel):
   """This class is only public for internal testing purposes and will be made private in a future version of this library."""
 
-  webhook_id: UUID4 = Field(strict=False)
-  key_id: UUID4 = Field(strict=False)
+  webhook_id: uuid.UUID = Field(strict=False)
+  key_id: uuid.UUID = Field(strict=False)
   signed_at: int
   signature: bytes
 
@@ -457,7 +457,7 @@ class InvalidArgs(Exception):
 class VerifyArgs(CamelCaseBaseModel):
   """The arguments to `Verifier.verify` and `Verifier.verify_with_time`."""
 
-  target_id: UUID4 = Field(strict=False)
+  target_id: uuid.UUID = Field(strict=False)
   """The target id assigned to a webhook target by the webhook producer."""
   method: str
   """The HTTP method the request was sent with. Can be extracted from the request."""
@@ -470,7 +470,7 @@ class VerifyArgs(CamelCaseBaseModel):
 class VerifiedData(CamelCaseBaseModel):
   """Validated request data."""
 
-  webhook_id: UUID4
+  webhook_id: uuid.UUID
   """The validated `webhook_id` for the request. These ids can be put in a shared cache
   by the webhook consumer and checked against for the highest level of replay protection.
   """
@@ -724,7 +724,8 @@ class Verifier:
   async def _fetch_jwks(self) -> PublicVerifyingKeySet:
     try:
       async with httpx.AsyncClient(
-        timeout=_PUBLIC_VERIFYING_KEY_SET_FETCH_TIMEOUT_SECONDS
+        timeout=_PUBLIC_VERIFYING_KEY_SET_FETCH_TIMEOUT_SECONDS,
+        follow_redirects=True,
       ) as client:
         response = await client.get(str(self._public_verifying_key_set_url))
     except Exception as e:
@@ -818,7 +819,8 @@ class VerifierSync:
   def _fetch_jwks(self) -> PublicVerifyingKeySet:
     try:
       with httpx.Client(
-        timeout=_PUBLIC_VERIFYING_KEY_SET_FETCH_TIMEOUT_SECONDS
+        timeout=_PUBLIC_VERIFYING_KEY_SET_FETCH_TIMEOUT_SECONDS,
+        follow_redirects=True,
       ) as client:
         response = client.get(str(self._public_verifying_key_set_url))
     except Exception as e:

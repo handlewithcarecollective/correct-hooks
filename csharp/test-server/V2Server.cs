@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Text.Json;
 using CorrectHooks.V2;
 using static CorrectHooks.TestServer.Http;
+using Hooks = CorrectHooks.V2.CorrectHooks;
 
 namespace CorrectHooks.TestServer;
 
