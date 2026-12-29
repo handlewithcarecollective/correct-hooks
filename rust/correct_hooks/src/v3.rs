@@ -10,6 +10,8 @@ use serde::{Deserialize, Serialize};
 use url::Url;
 use uuid::Uuid;
 
+use crate::{v1, v2};
+
 /// The signature version produced by this version of the library.
 pub const SIGNATURE_VERSION: &str = "v3";
 const DEFAULT_SIGNATURE_TTL_SECONDS: u64 = 300;
@@ -98,6 +100,10 @@ pub struct SecretSigningKey {
 }
 
 impl SecretSigningKey {
+  pub fn key_id(&self) -> Uuid {
+    self.kid
+  }
+
   fn to_json(&self) -> serde_json::Value {
     let mut jwk = SecretSigningJwk {
       kid: self.kid,
@@ -255,7 +261,6 @@ impl SecretSigningKey {
     };
     PublicVerifyingKey { kid: self.kid, key }
   }
-
 }
 
 impl Serialize for SecretSigningKey {
@@ -548,6 +553,13 @@ pub enum SignError {
   InvalidArgs,
 }
 
+#[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
+pub enum JoinSignaturesError {
+  InvalidSignature,
+  DuplicateSignature,
+}
+
 /// The arguments to [`Verifier::verify`] and [`Verifier::verify_with_time`].
 #[derive(Debug, Clone, Copy)]
 pub struct VerifyArgs<'a> {
@@ -564,7 +576,7 @@ pub struct VerifyArgs<'a> {
 /// Validated request data.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 #[serde(rename_all = "camelCase")]
-pub struct VerifiedData {
+pub struct VerifiedSignatureData {
   /// The validated `webhook_id` for the request. These ids can be put in a shared cache
   /// by the webhook consumer and checked against for the highest level of replay protection.
   pub webhook_id: Uuid,
@@ -723,6 +735,16 @@ pub fn sign(args: SignArgs<'_>) -> Result<String, SignError> {
   Ok(signature_header)
 }
 
+pub fn join_signatures(signatures: &[String]) -> Result<String, JoinSignaturesError> {
+  let joined_signatures = signatures.join(" ");
+  let split_signatures = split_versioned_header(&joined_signatures)?;
+  let parsed_count = split_signatures.values().map(Vec::len).sum::<usize>();
+  if parsed_count != joined_signatures.split(' ').count() {
+    return Err(JoinSignaturesError::InvalidSignature);
+  }
+  Ok(joined_signatures)
+}
+
 /// Arguments for creating a [`Verifier`].
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
@@ -804,7 +826,7 @@ impl Verifier {
   /// This function confirms that the provided request signature is valid, that the signature has not expired, and that the request was sent to the intended endpoint.
   ///
   /// Any returned error indicates that the signature could not be verified and the request should be immediately rejected with a 4xx error.
-  pub async fn verify(&self, args: VerifyArgs<'_>) -> Result<VerifiedData, VerifyError> {
+  pub async fn verify(&self, args: VerifyArgs<'_>) -> Result<VerifiedSignatureData, VerifyError> {
     let now = seconds_since_unix_epoch();
     self.verify_with_time(args, now).await
   }
@@ -819,7 +841,7 @@ impl Verifier {
     &self,
     args: VerifyArgs<'_>,
     now: u64,
-  ) -> Result<VerifiedData, VerifyError> {
+  ) -> Result<VerifiedSignatureData, VerifyError> {
     let public_verifying_key_set = self.current_key_set();
     if now > public_verifying_key_set.refreshed_at + self.public_verifying_key_set_ttl_seconds {
       let _ = self.refresh_jwks(public_verifying_key_set.refresh_id).await;
@@ -921,19 +943,47 @@ pub fn verify_with_time(
   signature_ttl_seconds: u64,
   public_verifying_key_set: &PublicVerifyingKeySet,
   now: u64,
-) -> Result<VerifiedData, VerifyError> {
+) -> Result<VerifiedSignatureData, VerifyError> {
+  let signatures = split_versioned_header(args.correct_hooks_signature)
+    .map_err(|_| VerifyError::InvalidSignature)?
+    .remove(SIGNATURE_VERSION)
+    .ok_or(VerifyError::InvalidSignature)?;
+
+  let mut verified_data: Option<VerifiedSignatureData> = None;
+  for encoded_components in signatures {
+    let current = verify_signature(
+      args,
+      &encoded_components,
+      signature_ttl_seconds,
+      public_verifying_key_set,
+      now,
+    )?;
+    if verified_data
+      .as_ref()
+      .is_some_and(|x| x.webhook_id != current.webhook_id)
+    {
+      return Err(VerifyError::InvalidSignature);
+    }
+    verified_data = Some(current);
+  }
+  verified_data.ok_or(VerifyError::InvalidSignature)
+}
+
+fn verify_signature(
+  args: VerifyArgs<'_>,
+  encoded_components: &str,
+  signature_ttl_seconds: u64,
+  public_verifying_key_set: &PublicVerifyingKeySet,
+  now: u64,
+) -> Result<VerifiedSignatureData, VerifyError> {
   let VerifyArgs {
     target_id,
     method,
-    correct_hooks_signature,
     request_body,
+    ..
   } = args;
-  let signature_components_encoded = split_versioned_header(correct_hooks_signature)?
-    .get(SIGNATURE_VERSION)
-    .ok_or(VerifyError::InvalidSignature)?
-    .clone();
-  let signature_components = decode_signature_header(&signature_components_encoded)
-    .map_err(|_| VerifyError::InvalidSignature)?;
+  let signature_components =
+    decode_signature_header(encoded_components).map_err(|_| VerifyError::InvalidSignature)?;
 
   let signature_expiry = signature_components
     .signed_at
@@ -966,7 +1016,7 @@ pub fn verify_with_time(
     return Err(VerifyError::InvalidSignature);
   }
 
-  Ok(VerifiedData {
+  Ok(VerifiedSignatureData {
     webhook_id: signature_components.webhook_id,
   })
 }
@@ -1007,23 +1057,27 @@ fn construct_signature_message(components: SignatureMessageComponents) -> Vec<u8
 }
 
 /// This function is only public for internal testing purposes and will be made private in a future version of this library.
-pub fn split_versioned_header(header: &str) -> Result<HashMap<String, String>, VerifyError> {
-  let mut split_headers = HashMap::new();
-  for versioned_value in header.split(' ') {
-    let mut version_it = versioned_value.split(',');
-    let version = version_it.next();
-    let value = version_it.next();
-    if version.is_none() || value.is_none() {
+pub fn split_versioned_header(
+  header: &str,
+) -> Result<HashMap<String, Vec<String>>, JoinSignaturesError> {
+  let mut split_signatures: HashMap<String, Vec<String>> = HashMap::new();
+  for versioned_signature in header.split(' ') {
+    let Some((version, signature)) = versioned_signature.split_once(',') else {
       continue;
+    };
+    if version == v1::SIGNATURE_VERSION || version == v2::SIGNATURE_VERSION {
+      if split_signatures.contains_key(version) {
+        return Err(JoinSignaturesError::DuplicateSignature);
+      }
+      split_signatures.insert(version.to_owned(), vec![signature.to_owned()]);
+    } else if version == SIGNATURE_VERSION {
+      split_signatures
+        .entry(version.to_string())
+        .or_default()
+        .push(signature.to_string());
     }
-    let version = version.unwrap().to_string();
-    let value = value.unwrap().to_string();
-    if split_headers.contains_key(&version) {
-      return Err(VerifyError::InvalidSignature);
-    }
-    split_headers.insert(version, value);
   }
-  Ok(split_headers)
+  Ok(split_signatures)
 }
 
 /// This function is only public for internal testing purposes and will be made private in a future version of this library.

@@ -1,8 +1,8 @@
-use correct_hooks::{Algorithm, v3::{VerifyError, 
-  SignArgs, VerifyArgs, create_public_verifying_key_set, generate_secret_signing_key, sign,
-  verify_with_time,
+use correct_hooks::{v1, v2, v3::{JoinSignaturesError, VerifyError,Algorithm, 
+  SignArgs, VerifyArgs, create_public_verifying_key_set, generate_secret_signing_key,
+  join_signatures, sign, verify_with_time,
 }};
-use test_runner::test_client_v3::{CorrectHooksTestClient, decode_signature_header_test};
+use test_runner::test_client_v3::{CorrectHooksTestClient, decode_first_signature_header_test};
 
 #[tokio::test]
 #[async_backtrace::framed]
@@ -28,7 +28,7 @@ async fn generate_key_test() {
   })
   .unwrap();
 
-  let signature_components = decode_signature_header_test(&signature_header);
+  let signature_components = decode_first_signature_header_test(&signature_header);
 
   let verify_result = verify_with_time(
     VerifyArgs {
@@ -73,7 +73,7 @@ async fn create_public_verifying_key_set_test() {
   })
   .unwrap();
 
-  let signature_components = decode_signature_header_test(&signature_header);
+  let signature_components = decode_first_signature_header_test(&signature_header);
 
   let verify_result = verify_with_time(
     VerifyArgs {
@@ -121,7 +121,7 @@ async fn sign_webhook_test() {
     .await
     .unwrap();
 
-  let signature_components = decode_signature_header_test(&signature_header);
+  let signature_components = decode_first_signature_header_test(&signature_header);
 
   let verify_result = verify_with_time(
     VerifyArgs {
@@ -167,7 +167,7 @@ async fn verify_webhook_test() {
   })
   .unwrap();
 
-  let signature_components = decode_signature_header_test(&signature_header);
+  let signature_components = decode_first_signature_header_test(&signature_header);
 
   let verify_result = test_library
     .verify_with_time(
@@ -215,7 +215,7 @@ async fn verify_webhook_ed25519_test() {
   })
   .unwrap();
 
-  let signature_components = decode_signature_header_test(&signature_header);
+  let signature_components = decode_first_signature_header_test(&signature_header);
 
   let verify_result = test_library
     .verify_with_time(
@@ -263,7 +263,7 @@ async fn verify_webhook_mldsa_test() {
   })
   .unwrap();
 
-  let signature_components = decode_signature_header_test(&signature_header);
+  let signature_components = decode_first_signature_header_test(&signature_header);
 
   let verify_result = test_library
     .verify_with_time(
@@ -311,7 +311,7 @@ async fn verify_webhook_ed448_test() {
   })
   .unwrap();
 
-  let signature_components = decode_signature_header_test(&signature_header);
+  let signature_components = decode_first_signature_header_test(&signature_header);
 
   let verify_result = test_library
     .verify_with_time(
@@ -359,7 +359,7 @@ async fn verify_webhook_es384_test() {
   })
   .unwrap();
 
-  let signature_components = decode_signature_header_test(&signature_header);
+  let signature_components = decode_first_signature_header_test(&signature_header);
 
   let verify_result = test_library
     .verify_with_time(
@@ -407,7 +407,7 @@ async fn verify_webhook_es512_test() {
   })
   .unwrap();
 
-  let signature_components = decode_signature_header_test(&signature_header);
+  let signature_components = decode_first_signature_header_test(&signature_header);
 
   let verify_result = test_library
     .verify_with_time(
@@ -452,7 +452,7 @@ async fn invalid_signature_test() {
   })
   .unwrap();
 
-  let signature_components = decode_signature_header_test(&signature_header);
+  let signature_components = decode_first_signature_header_test(&signature_header);
 
   let verify_result = test_library
     .verify_with_time(
@@ -496,7 +496,7 @@ async fn invalid_signature_ed25519_test() {
   })
   .unwrap();
 
-  let signature_components = decode_signature_header_test(&signature_header);
+  let signature_components = decode_first_signature_header_test(&signature_header);
 
   let verify_result = test_library
     .verify_with_time(
@@ -540,7 +540,7 @@ async fn invalid_signature_mldsa_test() {
   })
   .unwrap();
 
-  let signature_components = decode_signature_header_test(&signature_header);
+  let signature_components = decode_first_signature_header_test(&signature_header);
 
   let verify_result = test_library
     .verify_with_time(
@@ -584,7 +584,7 @@ async fn invalid_signature_ed448_test() {
   })
   .unwrap();
 
-  let signature_components = decode_signature_header_test(&signature_header);
+  let signature_components = decode_first_signature_header_test(&signature_header);
 
   let verify_result = test_library
     .verify_with_time(
@@ -628,7 +628,7 @@ async fn invalid_signature_es384_test() {
   })
   .unwrap();
 
-  let signature_components = decode_signature_header_test(&signature_header);
+  let signature_components = decode_first_signature_header_test(&signature_header);
 
   let verify_result = test_library
     .verify_with_time(
@@ -672,7 +672,7 @@ async fn invalid_signature_es512_test() {
   })
   .unwrap();
 
-  let signature_components = decode_signature_header_test(&signature_header);
+  let signature_components = decode_first_signature_header_test(&signature_header);
 
   let verify_result = test_library
     .verify_with_time(
@@ -691,6 +691,71 @@ async fn invalid_signature_es512_test() {
 
   assert_eq!(verify_result, Err(VerifyError::InvalidSignature));
 }
+
+#[tokio::test]
+#[async_backtrace::framed]
+async fn identical_joined_signatures_test() {
+  let target_id = "9f1c2a4e-3b7d-4c58-a6e1-52d8b0c47f93".parse().unwrap();
+  let webhook_id = "6c22e7f3-753e-4076-8bf2-bd923dbdd6ba".parse().unwrap();
+  let method = "POST";
+  let request_body = "{\"testfield\": 234}".to_string().as_bytes().to_vec();
+
+  let test_server_port: u16 = std::env::var("TEST_SERVER_PORT").unwrap().parse().unwrap();
+  let test_library = CorrectHooksTestClient::new(test_server_port);
+
+  let v1_key = v1::generate_secret_signing_key();
+  let v2_key = v2::generate_secret_signing_key();
+  let ed25519_key = generate_secret_signing_key(Some(Algorithm::Ed25519));
+  let mldsa_key = generate_secret_signing_key(Some(Algorithm::MlDsa44));
+
+  let v1_signature = v1::sign(v1::SignArgs {
+    webhook_id,
+    recipient_id: target_id,
+    target_url: "https://example.com/webhook",
+    method,
+    request_body: &request_body,
+    secret_signing_key: &v1_key,
+  })
+  .unwrap()
+  .correct_hooks_signature;
+  let v2_signature = v2::sign(v2::SignArgs {
+    webhook_id,
+    target_id,
+    method,
+    request_body: &request_body,
+    secret_signing_key: &v2_key,
+  })
+  .unwrap();
+  let ed25519_signature = sign(SignArgs {
+    webhook_id,
+    target_id,
+    method,
+    request_body: &request_body,
+    secret_signing_key: &ed25519_key,
+  })
+  .unwrap();
+  let mldsa_signature = sign(SignArgs {
+    webhook_id,
+    target_id,
+    method,
+    request_body: &request_body,
+    secret_signing_key: &mldsa_key,
+  })
+  .unwrap();
+
+  let signatures = [
+    v1_signature,
+    v2_signature,
+    ed25519_signature,
+    mldsa_signature,
+  ];
+  let joined_signatures_a = join_signatures(&signatures).unwrap();
+  let joined_signatures_b = test_library.join_signatures(&signatures).await.unwrap();
+
+  assert_eq!(joined_signatures_a, joined_signatures_b);
+}
+
+
 
 // This test is potentially flaky because there is not a way to specify the signed_at timestamp for the signature
 // If the two signatures fall on separate second boundaries, the signatures will not match
@@ -711,26 +776,32 @@ async fn identical_signature_test() {
 
   let signing_key = generate_secret_signing_key(None);
 
-  let signature_header_base = sign(SignArgs {
-    webhook_id,
-    target_id,
-    method,
-    request_body: &request_body,
-    secret_signing_key: &signing_key,
-  })
-  .unwrap();
-  let signature_header_lib = test_library
-    .sign(SignArgs {
+  for _ in 0..5 {
+    let signature_header_base = sign(SignArgs {
       webhook_id,
       target_id,
       method,
       request_body: &request_body,
       secret_signing_key: &signing_key,
     })
-    .await
     .unwrap();
+    let signature_header_lib = test_library
+      .sign(SignArgs {
+        webhook_id,
+        target_id,
+        method,
+        request_body: &request_body,
+        secret_signing_key: &signing_key,
+      })
+      .await
+      .unwrap();
 
-  assert_eq!(signature_header_base, signature_header_lib);
+    if signature_header_base == signature_header_lib {
+      return;
+    }
+  }
+
+  panic!("signatures did not match after 5 attempts");
 }
 
 // This test is potentially flaky because there is not a way to specify the signed_at timestamp for the signature
@@ -752,24 +823,30 @@ async fn identical_signature_mldsa_test() {
 
   let signing_key = generate_secret_signing_key(Some(Algorithm::MlDsa44));
 
-  let signature_header_base = sign(SignArgs {
-    webhook_id,
-    target_id,
-    method,
-    request_body: &request_body,
-    secret_signing_key: &signing_key,
-  })
-  .unwrap();
-  let signature_header_lib = test_library
-    .sign(SignArgs {
+  for _ in 0..5 {
+    let signature_header_base = sign(SignArgs {
       webhook_id,
       target_id,
       method,
       request_body: &request_body,
       secret_signing_key: &signing_key,
     })
-    .await
     .unwrap();
+    let signature_header_lib = test_library
+      .sign(SignArgs {
+        webhook_id,
+        target_id,
+        method,
+        request_body: &request_body,
+        secret_signing_key: &signing_key,
+      })
+      .await
+      .unwrap();
 
-  assert_eq!(signature_header_base, signature_header_lib);
+    if signature_header_base == signature_header_lib {
+      return;
+    }
+  }
+
+  panic!("signatures did not match after 5 attempts");
 }

@@ -1,5 +1,5 @@
-use correct_hooks::{Algorithm, v3::{SIGNATURE_VERSION, SignArgs, VerifyArgs}};
-use test_runner::test_client_v3::{CorrectHooksTestClient, decode_signature_header_test};
+use correct_hooks::{v3::{SIGNATURE_VERSION, SignArgs, VerifyArgs, Algorithm}};
+use test_runner::test_client_v3::{CorrectHooksTestClient, decode_first_signature_header_test};
 
 #[tokio::test]
 #[async_backtrace::framed]
@@ -30,7 +30,7 @@ async fn sign_verify_test() {
     .await
     .unwrap();
 
-  let signature_components = decode_signature_header_test(&signature_header);
+  let signature_components = decode_first_signature_header_test(&signature_header);
 
   let verify_result = test_library
     .verify_with_time(
@@ -79,7 +79,7 @@ async fn sign_verify_mldsa_test() {
     .await
     .unwrap();
 
-  let signature_components = decode_signature_header_test(&signature_header);
+  let signature_components = decode_first_signature_header_test(&signature_header);
 
   let verify_result = test_library
     .verify_with_time(
@@ -128,7 +128,7 @@ async fn sign_verify_large_body_test() {
     .await
     .unwrap();
 
-  let signature_components = decode_signature_header_test(&signature_header);
+  let signature_components = decode_first_signature_header_test(&signature_header);
 
   let verify_result = test_library
     .verify_with_time(
@@ -178,7 +178,7 @@ async fn multiple_public_keys_test() {
     .await
     .unwrap();
 
-  let signature_components_1 = decode_signature_header_test(&signature_header_1);
+  let signature_components_1 = decode_first_signature_header_test(&signature_header_1);
 
   let verify_result = test_library
     .verify_with_time(
@@ -208,7 +208,7 @@ async fn multiple_public_keys_test() {
     .await
     .unwrap();
 
-  let signature_components_2 = decode_signature_header_test(&signature_header_2);
+  let signature_components_2 = decode_first_signature_header_test(&signature_header_2);
 
   let verify_result = test_library
     .verify_with_time(
@@ -280,7 +280,7 @@ async fn sign_verify_unused_versions_test() {
     header_invalid.replace(SIGNATURE_VERSION, &format!("v{}", signature_version + 2));
 
   let joined_webhook_header = vec![header_alt, signature_header.clone(), header_invalid].join(" ");
-  let signature_components = decode_signature_header_test(&signature_header);
+  let signature_components = decode_first_signature_header_test(&signature_header);
 
   let verify_result = test_library
     .verify_with_time(
@@ -329,7 +329,7 @@ async fn sign_verify_empty_body_test() {
     .await
     .unwrap();
 
-  let signature_components = decode_signature_header_test(&signature_header);
+  let signature_components = decode_first_signature_header_test(&signature_header);
 
   let verify_result = test_library
     .verify_with_time(

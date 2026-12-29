@@ -1,6 +1,5 @@
 use correct_hooks::{
-  Algorithm,
-  v3::{SignArgs, generate_secret_signing_key},
+  v3::{Algorithm, SignArgs, generate_secret_signing_key},
 };
 use test_runner::test_client_v3::CorrectHooksTestClient;
 

@@ -1,13 +1,13 @@
 use std::time::Duration;
 
 use correct_hooks::{Algorithm, v3::{
-  CreatePublicVerifyingKeySetError, PublicVerifyingKeySet, SIGNATURE_VERSION, SecretSigningKey,
-  SignArgs, SignError, SignatureHeaderComponents, VerifiedData, VerifierConfig, VerifyArgs,
+  CreatePublicVerifyingKeySetError, JoinSignaturesError, PublicVerifyingKeySet, SIGNATURE_VERSION, SecretSigningKey,
+  SignArgs, SignError, SignatureHeaderComponents, VerifiedSignatureData, VerifierConfig, VerifyArgs,
   VerifyError, decode_signature_header, encode_base64, split_versioned_header,
 }};
 use reqwest::Client;
 use test_server::v3::{
-  ApiResponse, CreatePublicVerifyingKeySetRequest, GenerateSecretSigningKeyRequest, GetPublicVerifyingKeySetFetchCountResponse, RegisterPublicVerifyingKeySetRequest, SignRequest, VerifyWithTimeRequest, VerifyWithTimeWithVerifierRequest,
+  ApiResponse, CreatePublicVerifyingKeySetRequest, GenerateSecretSigningKeyRequest, GetPublicVerifyingKeySetFetchCountResponse, JoinSignaturesRequest, RegisterPublicVerifyingKeySetRequest, SignRequest, VerifyWithTimeRequest, VerifyWithTimeWithVerifierRequest,
 };
 use uuid::Uuid;
 
@@ -119,14 +119,43 @@ impl CorrectHooksTestClient {
   }
 
   #[async_backtrace::framed]
+  pub async fn join_signatures(&self, signatures: &[String]) -> Result<String, JoinSignaturesError> {
+    let response: ApiResponse<String> = self
+      .http_client
+      .post(format!(
+        "http://localhost:{}/join_signatures",
+        self.test_server_port
+      ))
+      .timeout(Duration::from_secs(2))
+      .json(&JoinSignaturesRequest {
+        signatures: signatures.to_vec(),
+      })
+      .send()
+      .await
+      .unwrap()
+      .json()
+      .await
+      .unwrap();
+    if let Some(error) = response.error {
+      let error = match error.as_str() {
+        "InvalidSignature" => JoinSignaturesError::InvalidSignature,
+        "DuplicateSignature" => JoinSignaturesError::DuplicateSignature,
+        _ => panic!("found unexpected error"),
+      };
+      return Err(error);
+    }
+    Ok(response.output.unwrap())
+  }
+
+  #[async_backtrace::framed]
   pub async fn verify_with_time(
     &self,
     args: VerifyArgs<'_>,
     signature_ttl_seconds: u64,
     public_verifying_key_set: &PublicVerifyingKeySet,
     now: u64,
-  ) -> Result<VerifiedData, VerifyError> {
-    let response: ApiResponse<VerifiedData> = self
+  ) -> Result<VerifiedSignatureData, VerifyError> {
+    let response: ApiResponse<VerifiedSignatureData> = self
       .http_client
       .post(format!(
         "http://localhost:{}/verify_with_time",
@@ -265,8 +294,8 @@ impl CorrectHooksTestClient {
     verifier_id: Uuid,
     args: VerifyArgs<'_>,
     now: u64,
-  ) -> Result<VerifiedData, VerifyError> {
-    let response: ApiResponse<VerifiedData> = self
+  ) -> Result<VerifiedSignatureData, VerifyError> {
+    let response: ApiResponse<VerifiedSignatureData> = self
       .http_client
       .post(format!(
         "http://localhost:{}/verify_with_time_with_verifier/{}",
@@ -303,11 +332,11 @@ fn convert_verifying_error(error: &str) -> VerifyError {
   }
 }
 
-pub fn decode_signature_header_test(correct_hooks_signature: &str) -> SignatureHeaderComponents {
+pub fn decode_first_signature_header_test(correct_hooks_signature: &str) -> SignatureHeaderComponents {
   let signature_header_encoded = split_versioned_header(correct_hooks_signature)
     .unwrap()
-    .get(SIGNATURE_VERSION)
+    .remove(SIGNATURE_VERSION)
     .unwrap()
-    .clone();
+    .remove(0);
   decode_signature_header(&signature_header_encoded).unwrap()
 }

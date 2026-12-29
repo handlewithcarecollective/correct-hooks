@@ -227,17 +227,8 @@ async fn identical_signature_test() {
 
   let signing_key = generate_secret_signing_key();
 
-  let webhook_headers_base = sign(SignArgs {
-    target_url: &target_url,
-    webhook_id,
-    recipient_id,
-    method,
-    request_body: &request_body,
-    secret_signing_key: &signing_key,
-  })
-  .unwrap();
-  let webhook_headers_lib = test_library
-    .sign(SignArgs {
+  for _ in 0..5 {
+    let webhook_headers_base = sign(SignArgs {
       target_url: &target_url,
       webhook_id,
       recipient_id,
@@ -245,8 +236,23 @@ async fn identical_signature_test() {
       request_body: &request_body,
       secret_signing_key: &signing_key,
     })
-    .await
     .unwrap();
+    let webhook_headers_lib = test_library
+      .sign(SignArgs {
+        target_url: &target_url,
+        webhook_id,
+        recipient_id,
+        method,
+        request_body: &request_body,
+        secret_signing_key: &signing_key,
+      })
+      .await
+      .unwrap();
 
-  assert_eq!(webhook_headers_base, webhook_headers_lib);
+    if webhook_headers_base == webhook_headers_lib {
+      return;
+    }
+  }
+
+  panic!("signatures did not match after 5 attempts");
 }

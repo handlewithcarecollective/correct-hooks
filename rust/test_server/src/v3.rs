@@ -11,9 +11,9 @@ use axum::{
 };
 use clap::Parser;
 use correct_hooks::{
-  Algorithm, CreatePublicVerifyingKeySetError, PublicVerifyingKeySet, SecretSigningKey, SignArgs, SignError,
-  VerifiedData, Verifier, VerifierConfig, VerifyArgs, VerifyError, create_public_verifying_key_set,
-  decode_base64, generate_secret_signing_key, sign, verify_with_time,
+  Algorithm, CreatePublicVerifyingKeySetError, JoinSignaturesError, PublicVerifyingKeySet, SecretSigningKey, SignArgs, SignError,
+  VerifiedSignatureData, Verifier, VerifierConfig, VerifyArgs, VerifyError, create_public_verifying_key_set,
+  decode_base64, generate_secret_signing_key, join_signatures, sign, verify_with_time,
 };
 use serde::{Deserialize, Serialize};
 use tokio::sync::Mutex;
@@ -63,6 +63,11 @@ pub struct SignRequest {
   pub method: String,
   pub body: String,
   pub signing_key: SecretSigningKey,
+}
+
+#[derive(Serialize, Deserialize)]
+pub struct JoinSignaturesRequest {
+  pub signatures: Vec<String>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -122,6 +127,7 @@ pub async fn main() {
       post(create_public_verifying_key_set_endpoint),
     )
     .route("/sign", post(sign_endpoint))
+    .route("/join_signatures", post(join_signatures_endpoint))
     .route("/verify_with_time", post(verify_with_time_endpoint))
     .route(
       "/register_public_verifying_key_set/{id}",
@@ -209,9 +215,33 @@ async fn sign_endpoint(Json(request): Json<SignRequest>) -> Json<ApiResponse<Str
   Json(response)
 }
 
+async fn join_signatures_endpoint(
+  Json(request): Json<JoinSignaturesRequest>,
+) -> Json<ApiResponse<String>> {
+  let result = join_signatures(&request.signatures);
+  let response = match result {
+    Ok(out) => ApiResponse {
+      output: Some(out),
+      error: None,
+    },
+    Err(err) => ApiResponse {
+      output: None,
+      error: Some(
+        match err {
+          JoinSignaturesError::InvalidSignature => "InvalidSignature",
+          JoinSignaturesError::DuplicateSignature => "DuplicateSignature",
+          _ => panic!("Encountered unexpected error"),
+        }
+        .to_string(),
+      ),
+    },
+  };
+  Json(response)
+}
+
 async fn verify_with_time_endpoint(
   Json(request): Json<VerifyWithTimeRequest>,
-) -> Json<ApiResponse<VerifiedData>> {
+) -> Json<ApiResponse<VerifiedSignatureData>> {
   let body = decode_base64(&request.body).unwrap();
   let result = verify_with_time(
     VerifyArgs {
@@ -331,7 +361,7 @@ async fn verify_with_time_with_verifier(
   State(server_state): State<Arc<ServerState>>,
   Path(id): Path<Uuid>,
   Json(request): Json<VerifyWithTimeWithVerifierRequest>,
-) -> Json<ApiResponse<VerifiedData>> {
+) -> Json<ApiResponse<VerifiedSignatureData>> {
   let body = decode_base64(&request.body).unwrap();
   let verifier = server_state
     .verifiers

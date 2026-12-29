@@ -534,7 +534,7 @@ pub fn split_versioned_header(header: &str) -> Result<HashMap<String, String>, V
     }
     let version = version.unwrap().to_string();
     let value = value.unwrap().to_string();
-    if split_headers.contains_key(&version) {
+    if version == SIGNATURE_VERSION && split_headers.contains_key(&version) {
       return Err(VerifyError::InvalidSignature);
     }
     split_headers.insert(version, value);
