@@ -70,7 +70,7 @@ impl CorrectHooksTestClient {
       ))
       .timeout(Duration::from_secs(2))
       .json(&CreatePublicVerifyingKeySetRequest {
-        keys: secret_signing_keys.iter().cloned().collect(),
+        keys: secret_signing_keys.to_vec(),
       })
       .send()
       .await

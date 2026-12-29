@@ -281,7 +281,7 @@ async fn get_public_verifying_key_set(
     if key_set.error {
       return Err(StatusCode::INTERNAL_SERVER_ERROR);
     }
-    return Ok(Json(key_set.key_set.clone()));
+    Ok(Json(key_set.key_set.clone()))
   } else {
     Err(StatusCode::NOT_FOUND)
   }

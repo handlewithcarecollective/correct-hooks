@@ -17,7 +17,7 @@ async fn generate_key_test() {
   let test_library = CorrectHooksTestClient::new(test_server_port);
 
   let signing_key = test_library.generate_secret_signing_key().await;
-  let public_key_set = create_public_verifying_key_set(&vec![signing_key.clone()]).unwrap();
+  let public_key_set = create_public_verifying_key_set(std::slice::from_ref(&signing_key)).unwrap();
 
   let signature_header = sign(SignArgs {
     webhook_id,
@@ -60,7 +60,7 @@ async fn create_public_verifying_key_set_test() {
 
   let signing_key = generate_secret_signing_key();
   let public_key_set = test_library
-    .create_public_verifying_key_set(&vec![signing_key.clone()])
+    .create_public_verifying_key_set(std::slice::from_ref(&signing_key))
     .await
     .unwrap();
 
@@ -108,7 +108,7 @@ async fn sign_webhook_test() {
   let test_library = CorrectHooksTestClient::new(test_server_port);
 
   let signing_key = generate_secret_signing_key();
-  let public_key_set = create_public_verifying_key_set(&vec![signing_key.clone()]).unwrap();
+  let public_key_set = create_public_verifying_key_set(std::slice::from_ref(&signing_key)).unwrap();
 
   let signature_header = test_library
     .sign(SignArgs {
@@ -156,7 +156,7 @@ async fn verify_webhook_test() {
   let test_library = CorrectHooksTestClient::new(test_server_port);
 
   let signing_key = generate_secret_signing_key();
-  let public_key_set = create_public_verifying_key_set(&vec![signing_key.clone()]).unwrap();
+  let public_key_set = create_public_verifying_key_set(std::slice::from_ref(&signing_key)).unwrap();
 
   let signature_header = sign(SignArgs {
     webhook_id,

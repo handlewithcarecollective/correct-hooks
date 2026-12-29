@@ -16,13 +16,13 @@ async fn sign_verify_test() {
 
   let signing_key = test_library.generate_secret_signing_key().await;
   let public_key_set = test_library
-    .create_public_verifying_key_set(&vec![signing_key.clone()])
+    .create_public_verifying_key_set(std::slice::from_ref(&signing_key))
     .await
     .unwrap();
 
   let webhook_headers = test_library
     .sign(SignArgs {
-      target_url: &target_url,
+      target_url,
       webhook_id,
       recipient_id,
       method,
@@ -38,7 +38,7 @@ async fn sign_verify_test() {
   let verify_result = test_library
     .verify_with_time(
       VerifyArgs {
-        target_url: &target_url,
+        target_url,
         method,
         correct_hooks_signature_components: &webhook_headers.correct_hooks_signature_components,
         correct_hooks_signature: &webhook_headers.correct_hooks_signature,
@@ -70,13 +70,13 @@ async fn sign_verify_large_body_test() {
 
   let signing_key = test_library.generate_secret_signing_key().await;
   let public_key_set = test_library
-    .create_public_verifying_key_set(&vec![signing_key.clone()])
+    .create_public_verifying_key_set(std::slice::from_ref(&signing_key))
     .await
     .unwrap();
 
   let webhook_headers = test_library
     .sign(SignArgs {
-      target_url: &target_url,
+      target_url,
       webhook_id,
       recipient_id,
       method,
@@ -92,7 +92,7 @@ async fn sign_verify_large_body_test() {
   let verify_result = test_library
     .verify_with_time(
       VerifyArgs {
-        target_url: &target_url,
+        target_url,
         method,
         correct_hooks_signature_components: &webhook_headers.correct_hooks_signature_components,
         correct_hooks_signature: &webhook_headers.correct_hooks_signature,
@@ -125,13 +125,13 @@ async fn multiple_public_keys_test() {
   let signing_key_1 = test_library.generate_secret_signing_key().await;
   let signing_key_2 = test_library.generate_secret_signing_key().await;
   let public_key_set = test_library
-    .create_public_verifying_key_set(&vec![signing_key_1.clone(), signing_key_2.clone()])
+    .create_public_verifying_key_set(&[signing_key_1.clone(), signing_key_2.clone()])
     .await
     .unwrap();
 
   let webhook_headers_1 = test_library
     .sign(SignArgs {
-      target_url: &target_url,
+      target_url,
       webhook_id,
       recipient_id,
       method,
@@ -147,7 +147,7 @@ async fn multiple_public_keys_test() {
   let verify_result = test_library
     .verify_with_time(
       VerifyArgs {
-        target_url: &target_url,
+        target_url,
         method,
         correct_hooks_signature_components: &webhook_headers_1.correct_hooks_signature_components,
         correct_hooks_signature: &webhook_headers_1.correct_hooks_signature,
@@ -165,7 +165,7 @@ async fn multiple_public_keys_test() {
 
   let webhook_headers_2 = test_library
     .sign(SignArgs {
-      target_url: &target_url,
+      target_url,
       webhook_id,
       recipient_id,
       method,
@@ -181,7 +181,7 @@ async fn multiple_public_keys_test() {
   let verify_result = test_library
     .verify_with_time(
       VerifyArgs {
-        target_url: &target_url,
+        target_url,
         method,
         correct_hooks_signature_components: &webhook_headers_2.correct_hooks_signature_components,
         correct_hooks_signature: &webhook_headers_2.correct_hooks_signature,
@@ -214,13 +214,13 @@ async fn sign_verify_unused_versions_test() {
   let signing_key_alt = test_library.generate_secret_signing_key().await;
 
   let public_key_set = test_library
-    .create_public_verifying_key_set(&vec![signing_key.clone()])
+    .create_public_verifying_key_set(std::slice::from_ref(&signing_key))
     .await
     .unwrap();
 
   let webhook_headers = test_library
     .sign(SignArgs {
-      target_url: &target_url,
+      target_url,
       webhook_id,
       recipient_id,
       method,
@@ -235,7 +235,7 @@ async fn sign_verify_unused_versions_test() {
     correct_hooks_signature: mut signature_alt,
   } = test_library
     .sign(SignArgs {
-      target_url: &target_url,
+      target_url,
       webhook_id,
       recipient_id,
       method,
@@ -261,13 +261,13 @@ async fn sign_verify_unused_versions_test() {
     signature_invalid.replace(SIGNATURE_VERSION, &format!("v{}", signature_version + 2));
 
   let joined_webhook_headers = SignatureData {
-    correct_hooks_signature_components: vec![
+    correct_hooks_signature_components: [
       components_alt,
       webhook_headers.correct_hooks_signature_components.clone(),
       components_invalid,
     ]
     .join(" "),
-    correct_hooks_signature: vec![
+    correct_hooks_signature: [
       signature_alt,
       signature_invalid,
       webhook_headers.correct_hooks_signature.clone(),
@@ -280,7 +280,7 @@ async fn sign_verify_unused_versions_test() {
   let verify_result = test_library
     .verify_with_time(
       VerifyArgs {
-        target_url: &target_url,
+        target_url,
         method,
         correct_hooks_signature_components: &joined_webhook_headers
           .correct_hooks_signature_components,
@@ -313,13 +313,13 @@ async fn sign_verify_special_characters_test() {
 
   let signing_key = test_library.generate_secret_signing_key().await;
   let public_key_set = test_library
-    .create_public_verifying_key_set(&vec![signing_key.clone()])
+    .create_public_verifying_key_set(std::slice::from_ref(&signing_key))
     .await
     .unwrap();
 
   let webhook_headers = test_library
     .sign(SignArgs {
-      target_url: &target_url,
+      target_url,
       webhook_id,
       recipient_id,
       method,
@@ -335,7 +335,7 @@ async fn sign_verify_special_characters_test() {
   let verify_result = test_library
     .verify_with_time(
       VerifyArgs {
-        target_url: &target_url,
+        target_url,
         method,
         correct_hooks_signature_components: &webhook_headers.correct_hooks_signature_components,
         correct_hooks_signature: &webhook_headers.correct_hooks_signature,
@@ -367,13 +367,13 @@ async fn sign_verify_empty_body_test() {
 
   let signing_key = test_library.generate_secret_signing_key().await;
   let public_key_set = test_library
-    .create_public_verifying_key_set(&vec![signing_key.clone()])
+    .create_public_verifying_key_set(std::slice::from_ref(&signing_key))
     .await
     .unwrap();
 
   let webhook_headers = test_library
     .sign(SignArgs {
-      target_url: &target_url,
+      target_url,
       webhook_id,
       recipient_id,
       method,
@@ -389,7 +389,7 @@ async fn sign_verify_empty_body_test() {
   let verify_result = test_library
     .verify_with_time(
       VerifyArgs {
-        target_url: &target_url,
+        target_url,
         method,
         correct_hooks_signature_components: &webhook_headers.correct_hooks_signature_components,
         correct_hooks_signature: &webhook_headers.correct_hooks_signature,

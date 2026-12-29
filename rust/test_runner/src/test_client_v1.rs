@@ -69,7 +69,7 @@ impl CorrectHooksTestClient {
       ))
       .timeout(Duration::from_secs(2))
       .json(&CreatePublicVerifyingKeySetRequest {
-        keys: secret_signing_keys.iter().cloned().collect(),
+        keys: secret_signing_keys.to_vec(),
       })
       .send()
       .await
@@ -272,6 +272,6 @@ pub fn decode_signature_components_test(
     .get(SIGNATURE_VERSION)
     .unwrap()
     .clone();
-  let signature_components = decode_signature_components(&signature_components_encoded).unwrap();
-  signature_components
+
+  decode_signature_components(&signature_components_encoded).unwrap()
 }

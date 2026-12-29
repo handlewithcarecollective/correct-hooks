@@ -1,9 +1,8 @@
 use correct_hooks::{
   v1, v2,
   v3::{
-    Algorithm, JoinSignaturesError, SignArgs, SignatureHeaderComponents, VerifyArgs, VerifyError,
-    create_public_verifying_key_set, encode_signature_header, generate_secret_signing_key,
-    seconds_since_unix_epoch, sign,
+    Algorithm, SignArgs, SignatureHeaderComponents, VerifyArgs, VerifyError,
+    create_public_verifying_key_set, encode_signature_header, generate_secret_signing_key, sign,
   },
 };
 use test_runner::test_client_v3::{CorrectHooksTestClient, decode_first_signature_header_test};
@@ -283,7 +282,7 @@ async fn verify_repeated_signature_test() {
     .generate_secret_signing_key(Some(Algorithm::Ed25519))
     .await;
   let public_key_set = test_library
-    .create_public_verifying_key_set(&[signing_key.clone()])
+    .create_public_verifying_key_set(std::slice::from_ref(&signing_key))
     .await
     .unwrap();
 
@@ -439,7 +438,7 @@ async fn one_expired_signature_test() {
     .generate_secret_signing_key(Some(Algorithm::MlDsa44))
     .await;
   let public_key_set = test_library
-    .create_public_verifying_key_set(&[ed25519_key.clone()])
+    .create_public_verifying_key_set(std::slice::from_ref(&ed25519_key))
     .await
     .unwrap();
 
@@ -517,11 +516,11 @@ async fn missing_key_test() {
     .generate_secret_signing_key(Some(Algorithm::MlDsa44))
     .await;
   let ed25519_public_key_set = test_library
-    .create_public_verifying_key_set(&[ed25519_key.clone()])
+    .create_public_verifying_key_set(std::slice::from_ref(&ed25519_key))
     .await
     .unwrap();
   let mldsa_public_key_set = test_library
-    .create_public_verifying_key_set(&[mldsa_key.clone()])
+    .create_public_verifying_key_set(std::slice::from_ref(&mldsa_key))
     .await
     .unwrap();
 

@@ -254,7 +254,7 @@ async fn get_public_verifying_key_set(
   if let Some(public_verifying_key_set) =
     server_state.public_verifying_key_sets.lock().await.get(&id)
   {
-    return Ok(Json(public_verifying_key_set.clone()));
+    Ok(Json(public_verifying_key_set.clone()))
   } else {
     Err(StatusCode::NOT_FOUND)
   }

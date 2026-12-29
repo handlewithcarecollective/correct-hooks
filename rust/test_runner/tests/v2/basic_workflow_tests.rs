@@ -15,7 +15,7 @@ async fn sign_verify_test() {
 
   let signing_key = test_library.generate_secret_signing_key().await;
   let public_key_set = test_library
-    .create_public_verifying_key_set(&vec![signing_key.clone()])
+    .create_public_verifying_key_set(std::slice::from_ref(&signing_key))
     .await
     .unwrap();
 
@@ -64,7 +64,7 @@ async fn sign_verify_large_body_test() {
 
   let signing_key = test_library.generate_secret_signing_key().await;
   let public_key_set = test_library
-    .create_public_verifying_key_set(&vec![signing_key.clone()])
+    .create_public_verifying_key_set(std::slice::from_ref(&signing_key))
     .await
     .unwrap();
 
@@ -114,7 +114,7 @@ async fn multiple_public_keys_test() {
   let signing_key_1 = test_library.generate_secret_signing_key().await;
   let signing_key_2 = test_library.generate_secret_signing_key().await;
   let public_key_set = test_library
-    .create_public_verifying_key_set(&vec![signing_key_1.clone(), signing_key_2.clone()])
+    .create_public_verifying_key_set(&[signing_key_1.clone(), signing_key_2.clone()])
     .await
     .unwrap();
 
@@ -195,7 +195,7 @@ async fn sign_verify_unused_versions_test() {
   let signing_key_alt = test_library.generate_secret_signing_key().await;
 
   let public_key_set = test_library
-    .create_public_verifying_key_set(&vec![signing_key.clone()])
+    .create_public_verifying_key_set(std::slice::from_ref(&signing_key))
     .await
     .unwrap();
 
@@ -230,7 +230,7 @@ async fn sign_verify_unused_versions_test() {
   header_invalid =
     header_invalid.replace(SIGNATURE_VERSION, &format!("v{}", signature_version + 2));
 
-  let joined_webhook_header = vec![header_alt, signature_header.clone(), header_invalid].join(" ");
+  let joined_webhook_header = [header_alt, signature_header.clone(), header_invalid].join(" ");
   let signature_components = decode_signature_header_test(&signature_header);
 
   let verify_result = test_library
@@ -265,7 +265,7 @@ async fn sign_verify_empty_body_test() {
 
   let signing_key = test_library.generate_secret_signing_key().await;
   let public_key_set = test_library
-    .create_public_verifying_key_set(&vec![signing_key.clone()])
+    .create_public_verifying_key_set(std::slice::from_ref(&signing_key))
     .await
     .unwrap();
 

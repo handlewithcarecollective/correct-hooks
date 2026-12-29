@@ -20,7 +20,7 @@ async fn invalid_target_id_test() {
 
   let signing_key = test_library.generate_secret_signing_key(None).await;
   let public_key_set = test_library
-    .create_public_verifying_key_set(&vec![signing_key.clone()])
+    .create_public_verifying_key_set(std::slice::from_ref(&signing_key))
     .await
     .unwrap();
 
@@ -69,7 +69,7 @@ async fn invalid_method_test() {
 
   let signing_key = test_library.generate_secret_signing_key(None).await;
   let public_key_set = test_library
-    .create_public_verifying_key_set(&vec![signing_key.clone()])
+    .create_public_verifying_key_set(std::slice::from_ref(&signing_key))
     .await
     .unwrap();
 
@@ -118,7 +118,7 @@ async fn invalid_body_test() {
 
   let signing_key = test_library.generate_secret_signing_key(None).await;
   let public_key_set = test_library
-    .create_public_verifying_key_set(&vec![signing_key.clone()])
+    .create_public_verifying_key_set(std::slice::from_ref(&signing_key))
     .await
     .unwrap();
 
@@ -166,7 +166,7 @@ async fn expired_signature_test() {
 
   let signing_key = test_library.generate_secret_signing_key(None).await;
   let public_key_set = test_library
-    .create_public_verifying_key_set(&vec![signing_key.clone()])
+    .create_public_verifying_key_set(std::slice::from_ref(&signing_key))
     .await
     .unwrap();
 
@@ -214,7 +214,7 @@ async fn in_the_future_signature_test() {
 
   let signing_key = test_library.generate_secret_signing_key(None).await;
   let public_key_set = test_library
-    .create_public_verifying_key_set(&vec![signing_key.clone()])
+    .create_public_verifying_key_set(std::slice::from_ref(&signing_key))
     .await
     .unwrap();
 
@@ -262,7 +262,7 @@ async fn invalid_signature_components_webhook_id_test() {
 
   let signing_key = test_library.generate_secret_signing_key(None).await;
   let public_key_set = test_library
-    .create_public_verifying_key_set(&vec![signing_key.clone()])
+    .create_public_verifying_key_set(std::slice::from_ref(&signing_key))
     .await
     .unwrap();
 
@@ -319,7 +319,7 @@ async fn invalid_signature_components_signed_at_test() {
 
   let signing_key = test_library.generate_secret_signing_key(None).await;
   let public_key_set = test_library
-    .create_public_verifying_key_set(&vec![signing_key.clone()])
+    .create_public_verifying_key_set(std::slice::from_ref(&signing_key))
     .await
     .unwrap();
 
@@ -381,7 +381,7 @@ async fn invalid_public_key_test() {
   signing_key_2_value["kid"] = signing_key_1_value["kid"].clone();
   let signing_key_2 = serde_json::from_value::<SecretSigningKey>(signing_key_2_value).unwrap();
   let public_key_set = test_library
-    .create_public_verifying_key_set(&vec![signing_key_2.clone()])
+    .create_public_verifying_key_set(std::slice::from_ref(&signing_key_2))
     .await
     .unwrap();
 
@@ -429,7 +429,7 @@ async fn missing_public_key_test() {
 
   let signing_key = test_library.generate_secret_signing_key(None).await;
   let public_key_set = test_library
-    .create_public_verifying_key_set(&vec![signing_key.clone()])
+    .create_public_verifying_key_set(std::slice::from_ref(&signing_key))
     .await
     .unwrap();
 
@@ -590,7 +590,7 @@ async fn signed_at_overflow_test() {
 
   let signing_key = test_library.generate_secret_signing_key(None).await;
   let public_key_set = test_library
-    .create_public_verifying_key_set(&vec![signing_key.clone()])
+    .create_public_verifying_key_set(std::slice::from_ref(&signing_key))
     .await
     .unwrap();
 
@@ -646,7 +646,7 @@ async fn key_id_of_different_algorithm_test() {
     .generate_secret_signing_key(Some(Algorithm::MlDsa44))
     .await;
   let public_key_set = test_library
-    .create_public_verifying_key_set(&vec![ed25519_key.clone(), mldsa_key.clone()])
+    .create_public_verifying_key_set(&[ed25519_key.clone(), mldsa_key.clone()])
     .await
     .unwrap();
 
@@ -727,7 +727,7 @@ async fn no_current_version_test() {
   let v2_signing_key = v2::generate_secret_signing_key();
   let v3_signing_key = test_library.generate_secret_signing_key(None).await;
   let public_key_set = test_library
-    .create_public_verifying_key_set(&vec![v3_signing_key.clone()])
+    .create_public_verifying_key_set(std::slice::from_ref(&v3_signing_key))
     .await
     .unwrap();
 

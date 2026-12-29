@@ -65,7 +65,7 @@ async fn verifier_concurrent_refresh_test() {
   // do an initial sign an validate to load the jwks into the verifier
   let signing_key_1 = test_library.generate_secret_signing_key(None).await;
   let public_key_set_1 = test_library
-    .create_public_verifying_key_set(&vec![signing_key_1.clone()])
+    .create_public_verifying_key_set(std::slice::from_ref(&signing_key_1))
     .await
     .unwrap();
   test_library
@@ -109,7 +109,7 @@ async fn verifier_concurrent_refresh_test() {
   let signing_key_2 = test_library.generate_secret_signing_key(None).await;
   let public_key_set_2 = serde_json::to_value(
     test_library
-      .create_public_verifying_key_set(&vec![signing_key_2.clone()])
+      .create_public_verifying_key_set(std::slice::from_ref(&signing_key_2))
       .await
       .unwrap(),
   )
@@ -207,7 +207,7 @@ async fn verifier_one_missing_key_test() {
     .generate_secret_signing_key(Some(Algorithm::MlDsa44))
     .await;
   let public_key_set_1 = test_library
-    .create_public_verifying_key_set(&[ed25519_key.clone()])
+    .create_public_verifying_key_set(std::slice::from_ref(&ed25519_key))
     .await
     .unwrap();
   let public_key_set_2 = test_library

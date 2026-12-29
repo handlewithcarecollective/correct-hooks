@@ -14,7 +14,7 @@ use url::Url;
 use uuid::Uuid;
 
 /// The signature version produced by this version of the library.
-pub const SIGNATURE_VERSION: &'static str = "v1";
+pub const SIGNATURE_VERSION: &str = "v1";
 const DEFAULT_SIGNATURE_TTL_SECONDS: u64 = 300;
 const DEFAULT_PUBLIC_VERIFYING_KEY_SET_TTL_SECONDS: u64 = 300;
 
@@ -162,15 +162,14 @@ pub fn generate_secret_signing_key() -> SecretSigningKey {
   let signing_key: SigningKey = SigningKey::generate(&mut rand::rng());
   let secret_key = encode_base64(signing_key.as_bytes());
   let public_key = encode_base64(signing_key.verifying_key().as_bytes());
-  let jwk = SecretSigningKey {
+
+  SecretSigningKey {
     kid: key_id,
     kty: "OKP".to_string(),
     crv: "Ed25519".to_string(),
     x: public_key,
     d: secret_key,
-  };
-
-  jwk
+  }
 }
 
 /// Creates a [`PublicVerifyingKeySet`] from a list of [`SecretSigningKey`].
@@ -400,7 +399,7 @@ impl Verifier {
         now,
       );
     }
-    return result;
+    result
   }
 
   async fn refresh_jwks(&self, old_refresh_id: Uuid) -> Result<(), VerifyError> {
@@ -588,13 +587,11 @@ pub fn decode_signature_components(
     .parse()
     .map_err(|_| "invalid timestamp".to_owned())?;
 
-  let result = Ok(SignatureComponents {
+  Ok(SignatureComponents {
     webhook_id,
     key_id,
     signed_at,
-  });
-
-  result
+  })
 }
 
 fn parse_public_verifying_key_set(
@@ -613,8 +610,7 @@ fn parse_public_verifying_key_set(
   let parsed_keys = partially_parsed_key_set
     .keys
     .into_iter()
-    .map(|jwk| serde_json::from_value::<PublicJwk>(jwk))
-    .flatten()
+    .flat_map(serde_json::from_value::<PublicJwk>)
     .collect::<Vec<_>>();
 
   // Duplicate key ids in a key set are not allowed
@@ -660,5 +656,5 @@ pub fn seconds_since_unix_epoch() -> u64 {
   SystemTime::now()
     .duration_since(UNIX_EPOCH)
     .unwrap()
-    .as_secs() as u64
+    .as_secs()
 }
