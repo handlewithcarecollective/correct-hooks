@@ -247,7 +247,7 @@ public final class CorrectHooks {
       }
       String version = parts[0];
       String value = parts[1];
-      if (splitHeaders.containsKey(version)) {
+      if (version.equals(SIGNATURE_VERSION) && splitHeaders.containsKey(version)) {
         throw new VerifyException(VerifyException.Kind.INVALID_SIGNATURE);
       }
       splitHeaders.put(version, value);

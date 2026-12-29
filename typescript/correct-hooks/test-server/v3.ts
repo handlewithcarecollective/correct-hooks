@@ -5,6 +5,7 @@ import { Hono } from "hono";
 
 import {
   CreatePublicVerifyingKeySetError,
+  JoinSignaturesError,
   PublicVerifyingKeySet,
   SecretSigningKey,
   SignError,
@@ -13,6 +14,7 @@ import {
   createPublicVerifyingKeySet,
   decodeBase64,
   generateSecretSigningKey,
+  joinSignatures,
   sign,
   verifyWithTime,
   type Algorithm,
@@ -38,6 +40,10 @@ interface SignRequest {
   method: string;
   body: string;
   signingKey: unknown;
+}
+
+interface JoinSignaturesRequest {
+  signatures: string[];
 }
 
 interface VerifyWithTimeRequest {
@@ -120,6 +126,18 @@ app.post("/sign", async (c) => {
     return c.json(ok(result));
   } catch (err) {
     if (err instanceof SignError) {
+      return c.json(fail(err.name));
+    }
+    throw err;
+  }
+});
+
+app.post("/join_signatures", async (c) => {
+  const request = await c.req.json<JoinSignaturesRequest>();
+  try {
+    return c.json(ok(joinSignatures(request.signatures)));
+  } catch (err) {
+    if (err instanceof JoinSignaturesError) {
       return c.json(fail(err.name));
     }
     throw err;

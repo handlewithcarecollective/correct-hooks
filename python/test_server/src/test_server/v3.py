@@ -13,6 +13,7 @@ from correct_hooks import (
   Algorithm,
   CamelCaseBaseModel,
   DuplicateKeyId,
+  DuplicateSignature,
   InvalidArgs,
   InvalidPublicVerifyingKey,
   InvalidSignature,
@@ -21,7 +22,7 @@ from correct_hooks import (
   PublicVerifyingKeySet,
   SecretSigningKey,
   SignArgs,
-  VerifiedData,
+  VerifiedSignatureData,
   Verifier,
   VerifierConfig,
   VerifierSync,
@@ -29,6 +30,7 @@ from correct_hooks import (
   create_public_verifying_key_set,
   decode_base64,
   generate_secret_signing_key,
+  join_signatures,
   sign,
   verify_with_time,
 )
@@ -72,6 +74,10 @@ class SignRequest(CamelCaseBaseModel):
   method: str
   body: str
   signing_key: SecretSigningKey
+
+
+class JoinSignaturesRequest(BaseModel):
+  signatures: list[str]
 
 
 class VerifyWithTimeRequest(CamelCaseBaseModel):
@@ -173,10 +179,22 @@ async def sign_endpoint(request: SignRequest) -> ApiResponse[str]:
     return ApiResponse(output=None, error=InvalidArgs.__name__)
 
 
+@app.post("/join_signatures")
+async def join_signatures_endpoint(request: JoinSignaturesRequest) -> ApiResponse[str]:
+  try:
+    result = join_signatures(request.signatures)
+    return ApiResponse(
+      output=result,
+      error=None,
+    )
+  except (InvalidSignature, DuplicateSignature) as err:
+    return ApiResponse(output=None, error=type(err).__name__)
+
+
 @app.post("/verify_with_time")
 async def verify_with_time_endpoint(
   request: VerifyWithTimeRequest,
-) -> ApiResponse[VerifiedData]:
+) -> ApiResponse[VerifiedSignatureData]:
   body = decode_base64(base64_string=request.body)
   try:
     result = verify_with_time(
@@ -257,7 +275,7 @@ async def register_new_verifier(id: uuid.UUID, request: Request) -> None:
 @app.post("/verify_with_time_with_verifier/{id}")
 async def verify_with_time_with_verifier(
   id: uuid.UUID, request: VerifyWithTimeWithVerifierRequest
-) -> ApiResponse[VerifiedData]:
+) -> ApiResponse[VerifiedSignatureData]:
   body = decode_base64(base64_string=request.body)
   try:
     if ASYNC_ENABLED:

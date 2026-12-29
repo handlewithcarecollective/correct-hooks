@@ -544,7 +544,7 @@ def _split_versioned_header(header: str) -> dict[str, str]:
     parts = versioned_value.split(",")
     if len(parts) < 2:
       continue
-    if parts[0] in split_headers:
+    if parts[0] == SIGNATURE_VERSION and parts[0] in split_headers:
       raise InvalidSignature()
     split_headers[parts[0]] = parts[1]
   return split_headers

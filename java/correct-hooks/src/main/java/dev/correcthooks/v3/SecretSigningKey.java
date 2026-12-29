@@ -26,6 +26,10 @@ public final class SecretSigningKey {
     this.key = key;
   }
 
+  public UUID getKeyId() {
+    return kid;
+  }
+
   @JsonValue
   private JsonNode toJson() {
     String kty;

@@ -79,7 +79,7 @@ public final class Verifier {
    *     dependent stages). Any exception indicates that the request should be immediately rejected
    *     with a 4xx error.
    */
-  public CompletableFuture<VerifiedData> verify(VerifyArgs args) {
+  public CompletableFuture<VerifiedSignatureData> verify(VerifyArgs args) {
     long now = CorrectHooks.secondsSinceUnixEpoch();
     return verifyWithTime(args, now);
   }
@@ -91,7 +91,7 @@ public final class Verifier {
    * @param args The request data to verify.
    * @param now The current time in seconds since Unix epoch.
    */
-  public CompletableFuture<VerifiedData> verifyWithTime(VerifyArgs args, long now) {
+  public CompletableFuture<VerifiedSignatureData> verifyWithTime(VerifyArgs args, long now) {
     PublicVerifyingKeySetData initialKeySet = currentKeySet();
     CompletableFuture<Void> maybeRefreshed;
     if (now > initialKeySet.refreshedAt + publicVerifyingKeySetTtlSeconds) {

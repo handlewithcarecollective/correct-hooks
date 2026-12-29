@@ -26,6 +26,9 @@ public static partial class CorrectHooks
   /// <summary>The signature version produced by this version of the library.</summary>
   public const string SignatureVersion = "v3";
 
+  private const string V1SignatureVersion = "v1";
+  private const string V2SignatureVersion = V2.CorrectHooks.SignatureVersion;
+
   internal const long DefaultSignatureTtlSeconds = 300;
   internal const long DefaultPublicVerifyingKeySetTtlSeconds = 300;
   internal const int PublicVerifyingKeySetFetchTimeoutSeconds = 5;
@@ -171,6 +174,8 @@ public sealed class SecretSigningKey
 {
   internal const int Ed25519SecretKeyLength = 32;
   internal const int MlDsaSeedLength = 32;
+
+  public Guid KeyId => Kid;
 
   internal Guid Kid { get; }
   internal SigningKeyMulti Key { get; }
@@ -817,6 +822,23 @@ public sealed class SignException : Exception
   }
 }
 
+public enum JoinSignaturesErrorKind
+{
+  InvalidSignature,
+  DuplicateSignature,
+}
+
+public sealed class JoinSignaturesException : Exception
+{
+  public JoinSignaturesErrorKind Kind { get; }
+
+  public JoinSignaturesException(JoinSignaturesErrorKind kind, Exception? innerException = null)
+    : base(kind.ToString(), innerException)
+  {
+    Kind = kind;
+  }
+}
+
 /// <summary>The arguments to <see cref="Verifier.VerifyAsync"/> and <see cref="Verifier.VerifyWithTimeAsync"/>.</summary>
 public sealed class VerifyArgs
 {
@@ -834,7 +856,7 @@ public sealed class VerifyArgs
 }
 
 /// <summary>Validated request data.</summary>
-public sealed class VerifiedData
+public sealed class VerifiedSignatureData
 {
   /// <summary>
   /// The validated <c>WebhookId</c> for the request. These ids can be put in a shared cache
@@ -1011,6 +1033,18 @@ public static partial class CorrectHooks
       Signature = signature,
     });
   }
+
+  public static string JoinSignatures(IEnumerable<string> signatures)
+  {
+    string joinedSignatures = string.Join(" ", signatures);
+    Dictionary<string, List<string>> splitSignatures = SplitVersionedHeader(joinedSignatures);
+    int parsedCount = splitSignatures.Values.Sum(values => values.Count);
+    if (parsedCount != joinedSignatures.Split(' ').Length)
+    {
+      throw new JoinSignaturesException(JoinSignaturesErrorKind.InvalidSignature);
+    }
+    return joinedSignatures;
+  }
 }
 
 /// <summary>Arguments for creating a <see cref="Verifier"/>.</summary>
@@ -1094,7 +1128,7 @@ public sealed class Verifier
   /// This function confirms that the provided request signature is valid, that the signature has not expired, and that the request was sent to the intended endpoint.
   /// </summary>
   /// <exception cref="VerifyException">Any thrown error indicates that the signature could not be verified and the request should be immediately rejected with a 4xx error.</exception>
-  public async Task<VerifiedData> VerifyAsync(VerifyArgs args)
+  public async Task<VerifiedSignatureData> VerifyAsync(VerifyArgs args)
   {
     long now = CorrectHooks.SecondsSinceUnixEpoch();
     return await VerifyWithTimeAsync(args, now).ConfigureAwait(false);
@@ -1106,7 +1140,7 @@ public sealed class Verifier
   /// </summary>
   /// <param name="args">The request data to verify.</param>
   /// <param name="now">The current time in seconds since Unix epoch.</param>
-  public async Task<VerifiedData> VerifyWithTimeAsync(VerifyArgs args, long now)
+  public async Task<VerifiedSignatureData> VerifyWithTimeAsync(VerifyArgs args, long now)
   {
     PublicVerifyingKeySetData publicVerifyingKeySet = _publicVerifyingKeySet;
     if (now > publicVerifyingKeySet.RefreshedAt + _publicVerifyingKeySetTtlSeconds)
@@ -1209,35 +1243,54 @@ public static partial class CorrectHooks
   /// <summary>
   /// This function is only public for internal testing purposes and will be made private in a future version of this library.
   /// </summary>
-  public static VerifiedData VerifyWithTime(
+  public static VerifiedSignatureData VerifyWithTime(
     VerifyArgs args,
+    long signatureTtlSeconds,
+    PublicVerifyingKeySet publicVerifyingKeySet,
+    long now)
+  {
+    List<string>? signatures;
+    try
+    {
+      SplitVersionedHeader(args.CorrectHooksSignature).TryGetValue(SignatureVersion, out signatures);
+    }
+    catch (Exception e)
+    {
+      throw new VerifyException(VerifyErrorKind.InvalidSignature, e);
+    }
+    if (signatures is null)
+    {
+      throw new VerifyException(VerifyErrorKind.InvalidSignature);
+    }
+
+    VerifiedSignatureData? verifiedData = null;
+    foreach (string encodedComponents in signatures)
+    {
+      VerifiedSignatureData current = VerifySignature(args, encodedComponents, signatureTtlSeconds, publicVerifyingKeySet, now);
+      if (verifiedData is not null && verifiedData.WebhookId != current.WebhookId)
+      {
+        throw new VerifyException(VerifyErrorKind.InvalidSignature);
+      }
+      verifiedData = current;
+    }
+    return verifiedData ?? throw new VerifyException(VerifyErrorKind.InvalidSignature);
+  }
+
+  private static VerifiedSignatureData VerifySignature(
+    VerifyArgs args,
+    string encodedComponents,
     long signatureTtlSeconds,
     PublicVerifyingKeySet publicVerifyingKeySet,
     long now)
   {
     Guid targetId = args.TargetId;
     string method = args.Method;
-    string correctHooksSignature = args.CorrectHooksSignature;
     byte[] requestBody = args.RequestBody;
-
-    string? encodedSignatureComponents;
-    try
-    {
-      SplitVersionedHeader(correctHooksSignature).TryGetValue(SignatureVersion, out encodedSignatureComponents);
-    }
-    catch (Exception e)
-    {
-      throw new VerifyException(VerifyErrorKind.InvalidSignature, e);
-    }
-    if (encodedSignatureComponents is null)
-    {
-      throw new VerifyException(VerifyErrorKind.InvalidSignature);
-    }
 
     SignatureHeaderComponents signatureComponents;
     try
     {
-      signatureComponents = DecodeSignatureHeader(encodedSignatureComponents);
+      signatureComponents = DecodeSignatureHeader(encodedComponents);
     }
     catch (Exception e)
     {
@@ -1283,7 +1336,7 @@ public static partial class CorrectHooks
       throw new VerifyException(VerifyErrorKind.InvalidSignature);
     }
 
-    return new VerifiedData { WebhookId = signatureComponents.WebhookId };
+    return new VerifiedSignatureData { WebhookId = signatureComponents.WebhookId };
   }
 
   private static bool VerifyMessage(PublicVerifyingKey publicVerifyingKey, byte[] signatureMessage, byte[] signature)
@@ -1333,25 +1386,40 @@ public static partial class CorrectHooks
     return signatureMessage;
   }
 
-  private static Dictionary<string, string> SplitVersionedHeader(string header)
+  private static Dictionary<string, List<string>> SplitVersionedHeader(string header)
   {
-    var splitHeaders = new Dictionary<string, string>(StringComparer.Ordinal);
-    foreach (string versionedValue in header.Split(' '))
+    var splitSignatures = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+    foreach (string versionedSignature in header.Split(' '))
     {
-      string[] parts = versionedValue.Split(',');
-      if (parts.Length < 2)
+      int separatorIndex = versionedSignature.IndexOf(',');
+      if (separatorIndex == -1)
       {
         continue;
       }
-      string version = parts[0];
-      string value = parts[1];
-      if (splitHeaders.ContainsKey(version))
+      string version = versionedSignature.Substring(0, separatorIndex);
+      string signature = versionedSignature.Substring(separatorIndex + 1);
+      bool versionExists = splitSignatures.TryGetValue(version, out List<string>? existing);
+      if (version == V1SignatureVersion || version == V2SignatureVersion)
       {
-        throw new VerifyException(VerifyErrorKind.InvalidSignature);
+        if (versionExists)
+        {
+          throw new JoinSignaturesException(JoinSignaturesErrorKind.DuplicateSignature);
+        }
+        splitSignatures[version] = new List<string> { signature };
       }
-      splitHeaders[version] = value;
+      else if (version == SignatureVersion)
+      {
+        if (existing is null)
+        {
+          splitSignatures[version] = new List<string> { signature };
+        }
+        else
+        {
+          existing.Add(signature);
+        }
+      }
     }
-    return splitHeaders;
+    return splitSignatures;
   }
 
   private static string EncodeSignatureHeader(SignatureHeaderComponents components)

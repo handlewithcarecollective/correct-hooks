@@ -27,6 +27,11 @@ internal static class V3Server
     public SecretSigningKey SigningKey { get; set; } = null!;
   }
 
+  private sealed class JoinSignaturesRequest
+  {
+    public List<string> Signatures { get; set; } = new List<string>();
+  }
+
   private sealed class VerifyWithTimeRequest
   {
     public string TargetId { get; set; } = "";
@@ -91,6 +96,7 @@ internal static class V3Server
     app.MapPost("/generate_secret_signing_key", GenerateSecretSigningKeyEndpoint);
     app.MapPost("/create_public_verifying_key_set", CreatePublicVerifyingKeySetEndpoint);
     app.MapPost("/sign", SignEndpoint);
+    app.MapPost("/join_signatures", JoinSignaturesEndpoint);
     app.MapPost("/verify_with_time", VerifyWithTimeEndpoint);
     app.MapPost("/register_public_verifying_key_set/{id}", RegisterPublicVerifyingKeySet);
     app.MapGet("/get_public_verifying_key_set/{id}", GetPublicVerifyingKeySet);
@@ -161,10 +167,35 @@ internal static class V3Server
     await RespondJson(context, response);
   }
 
+  private static async Task JoinSignaturesEndpoint(HttpContext context)
+  {
+    var request = await ReadJson<JoinSignaturesRequest>(context);
+    ApiResponse<string> response;
+    try
+    {
+      response = Ok(Hooks.JoinSignatures(request.Signatures));
+    }
+    catch (JoinSignaturesException e)
+    {
+      switch (e.Kind)
+      {
+        case JoinSignaturesErrorKind.InvalidSignature:
+          response = Fail<string>("InvalidSignature");
+          break;
+        case JoinSignaturesErrorKind.DuplicateSignature:
+          response = Fail<string>("DuplicateSignature");
+          break;
+        default:
+          throw;
+      }
+    }
+    await RespondJson(context, response);
+  }
+
   private static async Task VerifyWithTimeEndpoint(HttpContext context)
   {
     var request = await ReadJson<VerifyWithTimeRequest>(context);
-    ApiResponse<VerifiedData> response;
+    ApiResponse<VerifiedSignatureData> response;
     try
     {
       byte[] body = Hooks.DecodeBase64(request.Body);
@@ -183,7 +214,7 @@ internal static class V3Server
     }
     catch (VerifyException e)
     {
-      response = Fail<VerifiedData>(VerifyErrorName(e));
+      response = Fail<VerifiedSignatureData>(VerifyErrorName(e));
     }
     await RespondJson(context, response);
   }
@@ -252,7 +283,7 @@ internal static class V3Server
     {
       throw new InvalidOperationException($"No verifier for id {id}");
     }
-    ApiResponse<VerifiedData> response;
+    ApiResponse<VerifiedSignatureData> response;
     try
     {
       byte[] body = Hooks.DecodeBase64(request.Body);
@@ -269,7 +300,7 @@ internal static class V3Server
     }
     catch (VerifyException e)
     {
-      response = Fail<VerifiedData>(VerifyErrorName(e));
+      response = Fail<VerifiedSignatureData>(VerifyErrorName(e));
     }
     await RespondJson(context, response);
   }

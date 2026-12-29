@@ -516,7 +516,7 @@ function splitVersionedHeader(header: string): Map<string, string> {
     if (version === undefined || value === undefined) {
       continue;
     }
-    if (splitHeaders.has(version)) {
+    if (version === SIGNATURE_VERSION && splitHeaders.has(version)) {
       throw new VerifyError("InvalidSignature");
     }
     splitHeaders.set(version, value);

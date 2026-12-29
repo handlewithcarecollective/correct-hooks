@@ -35,11 +35,14 @@ from pydantic import (
 from pydantic.alias_generators import to_camel
 from pydantic_core import core_schema
 
+from . import v1, v2
+
 __all__ = [
   "SIGNATURE_VERSION",
   "Algorithm",
   "CamelCaseBaseModel",
   "DuplicateKeyId",
+  "DuplicateSignature",
   "InvalidArgs",
   "InvalidJson",
   "InvalidKey",
@@ -51,7 +54,7 @@ __all__ = [
   "PublicVerifyingKeySet",
   "SecretSigningKey",
   "SignArgs",
-  "VerifiedData",
+  "VerifiedSignatureData",
   "Verifier",
   "VerifierConfig",
   "VerifierSync",
@@ -59,6 +62,7 @@ __all__ = [
   "create_public_verifying_key_set",
   "decode_base64",
   "generate_secret_signing_key",
+  "join_signatures",
   "sign",
   "verify_with_time",
 ]
@@ -147,6 +151,10 @@ class SecretSigningKey:
   def __init__(self, kid: uuid.UUID, key: _SigningKeyMulti) -> None:
     self._kid = kid
     self._key = key
+
+  @property
+  def key_id(self) -> uuid.UUID:
+    return self._kid
 
   def _to_json(self) -> dict[str, Any]:
     jwk = _SecretSigningJwk(kid=self._kid, kty="")
@@ -467,7 +475,7 @@ class VerifyArgs(CamelCaseBaseModel):
   """The raw unparsed request body as bytes."""
 
 
-class VerifiedData(CamelCaseBaseModel):
+class VerifiedSignatureData(CamelCaseBaseModel):
   """Validated request data."""
 
   webhook_id: uuid.UUID
@@ -496,6 +504,10 @@ class PublicVerifyingKeyRetrievalFailed(Exception):
 
 class InvalidSignature(Exception):
   """The request's signature is invalid."""
+
+
+class DuplicateSignature(Exception):
+  pass
 
 
 class InvalidPublicVerifyingKey(Exception):
@@ -597,6 +609,15 @@ def sign(args: SignArgs) -> str:
   )
 
 
+def join_signatures(signatures: list[str]) -> str:
+  joined_signatures = " ".join(signatures)
+  split_signatures = _split_versioned_header(joined_signatures)
+  parsed_count = sum(len(values) for values in split_signatures.values())
+  if parsed_count != len(joined_signatures.split(" ")):
+    raise InvalidSignature()
+  return joined_signatures
+
+
 class VerifierConfig(CamelCaseBaseModel):
   """Arguments for creating a `Verifier`."""
 
@@ -643,7 +664,7 @@ class Verifier:
     self._public_verifying_key_set_refresh_error: Exception | None = None
     self._public_verifying_key_set_refresh_lock = asyncio.Lock()
 
-  async def verify(self, args: VerifyArgs) -> VerifiedData:
+  async def verify(self, args: VerifyArgs) -> VerifiedSignatureData:
     """Verifies a request and returns validated information from the Correct Hooks request headers.
 
     This function confirms that the provided request signature is valid, that the signature has not expired, and that the request was sent to the intended endpoint.
@@ -666,7 +687,7 @@ class Verifier:
     self,
     args: VerifyArgs,
     now: int,
-  ) -> VerifiedData:
+  ) -> VerifiedSignatureData:
     """The same as `Verifier.verify` but with the current time provided by the caller, which
     can be useful for testing.
 
@@ -750,7 +771,7 @@ class VerifierSync:
     self._public_verifying_key_set_refresh_error: Exception | None = None
     self._public_verifying_key_set_refresh_lock = threading.Lock()
 
-  def verify(self, args: VerifyArgs) -> VerifiedData:
+  def verify(self, args: VerifyArgs) -> VerifiedSignatureData:
     """A synchronous version of `Verifier.verify`."""
     now = _seconds_since_unix_epoch()
     return self.verify_with_time(
@@ -762,7 +783,7 @@ class VerifierSync:
     self,
     args: VerifyArgs,
     now: int,
-  ) -> VerifiedData:
+  ) -> VerifiedSignatureData:
     """A synchronous version of `Verifier.verify_with_time`."""
     refresh_id = self._public_verifying_key_set_refresh_id
     if (
@@ -838,7 +859,7 @@ def _parse_public_verifying_key_set_response(
   except Exception as e:
     raise PublicVerifyingKeyRetrievalFailed() from e
   try:
-    return PublicVerifyingKeySet._from_json(json.loads(key_set_json))
+    return PublicVerifyingKeySet._from_json(json.loads(key_set_json))  # pyright: ignore[reportPrivateUsage]
   except Exception as e:
     raise InvalidPublicVerifyingKey() from e
 
@@ -849,20 +870,45 @@ def verify_with_time(
   signature_ttl_seconds: int,
   public_verifying_key_set: PublicVerifyingKeySet,
   now: int,
-) -> VerifiedData:
+) -> VerifiedSignatureData:
   """This function is only public for internal testing purposes and will be made private in a future version of this library."""
 
   try:
-    signature_components_encoded = _split_versioned_header(
-      args.correct_hooks_signature
-    ).get(SIGNATURE_VERSION)
+    signatures = _split_versioned_header(args.correct_hooks_signature).get(
+      SIGNATURE_VERSION
+    )
   except Exception as e:
     raise InvalidSignature() from e
-  if signature_components_encoded is None:
+  if signatures is None:
     raise InvalidSignature()
 
+  verified_data: VerifiedSignatureData | None = None
+  for encoded_components in signatures:
+    current = _verify_signature(
+      args=args,
+      encoded_components=encoded_components,
+      signature_ttl_seconds=signature_ttl_seconds,
+      public_verifying_key_set=public_verifying_key_set,
+      now=now,
+    )
+    if verified_data is not None and verified_data.webhook_id != current.webhook_id:
+      raise InvalidSignature()
+    verified_data = current
+  if verified_data is None:
+    raise InvalidSignature()
+  return verified_data
+
+
+def _verify_signature(
+  *,
+  args: VerifyArgs,
+  encoded_components: str,
+  signature_ttl_seconds: int,
+  public_verifying_key_set: PublicVerifyingKeySet,
+  now: int,
+) -> VerifiedSignatureData:
   try:
-    signature_components = _decode_signature_header(signature_components_encoded)
+    signature_components = _decode_signature_header(encoded_components)
   except Exception as e:
     raise InvalidSignature() from e
 
@@ -901,7 +947,7 @@ def verify_with_time(
   if not signature_is_valid:
     raise InvalidSignature()
 
-  return VerifiedData(webhook_id=signature_components.webhook_id)
+  return VerifiedSignatureData(webhook_id=signature_components.webhook_id)
 
 
 def _verify_message(
@@ -951,16 +997,19 @@ def _construct_signature_message(components: _SignatureMessageComponents) -> byt
   return prefix + components.request_body
 
 
-def _split_versioned_header(header: str) -> dict[str, str]:
-  split_headers: dict[str, str] = {}
-  for versioned_value in header.split(" "):
-    parts = versioned_value.split(",")
-    if len(parts) < 2:
+def _split_versioned_header(header: str) -> dict[str, list[str]]:
+  split_signatures: dict[str, list[str]] = {}
+  for versioned_signature in header.split(" "):
+    version, separator, signature = versioned_signature.partition(",")
+    if not separator:
       continue
-    if parts[0] in split_headers:
-      raise InvalidSignature()
-    split_headers[parts[0]] = parts[1]
-  return split_headers
+    if version in (v1.SIGNATURE_VERSION, v2.SIGNATURE_VERSION):
+      if version in split_signatures:
+        raise DuplicateSignature()
+      split_signatures[version] = [signature]
+    elif version == SIGNATURE_VERSION:
+      split_signatures.setdefault(version, []).append(signature)
+  return split_signatures
 
 
 def _encode_signature_header(components: _SignatureHeaderComponents) -> str:

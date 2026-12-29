@@ -709,7 +709,7 @@ public static partial class CorrectHooks
       }
       string version = parts[0];
       string value = parts[1];
-      if (splitHeaders.ContainsKey(version))
+      if (version == SignatureVersion && splitHeaders.ContainsKey(version))
       {
         throw new VerifyException(VerifyErrorKind.InvalidSignature);
       }

@@ -15,11 +15,12 @@ import dev.correcthooks.testserver.Http.ApiResponse;
 import dev.correcthooks.v3.Algorithm;
 import dev.correcthooks.v3.CorrectHooks;
 import dev.correcthooks.v3.CreatePublicVerifyingKeySetException;
+import dev.correcthooks.v3.JoinSignaturesException;
 import dev.correcthooks.v3.PublicVerifyingKeySet;
 import dev.correcthooks.v3.SecretSigningKey;
 import dev.correcthooks.v3.SignArgs;
 import dev.correcthooks.v3.SignException;
-import dev.correcthooks.v3.VerifiedData;
+import dev.correcthooks.v3.VerifiedSignatureData;
 import dev.correcthooks.v3.Verifier;
 import dev.correcthooks.v3.VerifierConfig;
 import dev.correcthooks.v3.VerifyArgs;
@@ -48,6 +49,10 @@ final class V3 {
     public String method;
     public String body;
     public SecretSigningKey signingKey;
+  }
+
+  static final class JoinSignaturesRequest {
+    public List<String> signatures;
   }
 
   static final class VerifyWithTimeRequest {
@@ -110,6 +115,7 @@ final class V3 {
         "/create_public_verifying_key_set",
         V3::createPublicVerifyingKeySetEndpoint);
     route(server, "POST", "/sign", V3::signEndpoint);
+    route(server, "POST", "/join_signatures", V3::joinSignaturesEndpoint);
     route(server, "POST", "/verify_with_time", V3::verifyWithTimeEndpoint);
     route(server, "POST", "/register_public_verifying_key_set/", V3::registerPublicVerifyingKeySet);
     route(server, "GET", "/get_public_verifying_key_set/", V3::getPublicVerifyingKeySet);
@@ -174,9 +180,29 @@ final class V3 {
     respondJson(exchange, response);
   }
 
+  private static void joinSignaturesEndpoint(HttpExchange exchange) throws Exception {
+    JoinSignaturesRequest request = readJson(exchange, JoinSignaturesRequest.class);
+    ApiResponse<String> response;
+    try {
+      response = ok(CorrectHooks.joinSignatures(request.signatures));
+    } catch (JoinSignaturesException e) {
+      switch (e.getKind()) {
+        case INVALID_SIGNATURE:
+          response = fail("InvalidSignature");
+          break;
+        case DUPLICATE_SIGNATURE:
+          response = fail("DuplicateSignature");
+          break;
+        default:
+          throw e;
+      }
+    }
+    respondJson(exchange, response);
+  }
+
   private static void verifyWithTimeEndpoint(HttpExchange exchange) throws Exception {
     VerifyWithTimeRequest request = readJson(exchange, VerifyWithTimeRequest.class);
-    ApiResponse<VerifiedData> response;
+    ApiResponse<VerifiedSignatureData> response;
     try {
       byte[] body = CorrectHooks.decodeBase64(request.body);
       response =
@@ -261,7 +287,7 @@ final class V3 {
     if (verifier == null) {
       throw new IllegalStateException("No verifier for id " + id);
     }
-    ApiResponse<VerifiedData> response;
+    ApiResponse<VerifiedSignatureData> response;
     try {
       byte[] body = CorrectHooks.decodeBase64(request.body);
       response =

@@ -14,6 +14,9 @@ import { Mutex } from "async-mutex";
 
 import { z } from "zod";
 
+import { SIGNATURE_VERSION as V1_SIGNATURE_VERSION } from "./v1.js";
+import { SIGNATURE_VERSION as V2_SIGNATURE_VERSION } from "./v2.js";
+
 /** The signature version produced by this version of the library. */
 export const SIGNATURE_VERSION = "v3";
 const DEFAULT_SIGNATURE_TTL_SECONDS = 300;
@@ -107,6 +110,10 @@ export class SecretSigningKey {
     private readonly type: Algorithm,
     private readonly key: KeyObject,
   ) {}
+
+  get keyId(): string {
+    return this.kid;
+  }
 
   private static fromKey(kid: string, type: Algorithm, key: KeyObject): SecretSigningKey {
     return new SecretSigningKey(kid, type, key);
@@ -508,6 +515,14 @@ export class SignError extends Error {
   }
 }
 
+export type JoinSignaturesErrorName = "InvalidSignature" | "DuplicateSignature";
+
+export class JoinSignaturesError extends Error {
+  constructor(override readonly name: JoinSignaturesErrorName) {
+    super(name);
+  }
+}
+
 /** The arguments to {@link Verifier.verify} and {@link Verifier.verifyWithTime}. */
 export interface VerifyArgs {
   /** The target id assigned to a webhook target by the webhook producer. */
@@ -528,7 +543,7 @@ const VerifyArgsSchema = z.object({
 });
 
 /** Validated request data. */
-export interface VerifiedData {
+export interface VerifiedSignatureData {
   /**
    * The validated `webhookId` for the request. These ids can be put in a shared cache
    * by the webhook consumer and checked against for the highest level of replay protection.
@@ -655,6 +670,19 @@ export function sign(args: SignArgs): string {
   return encodeSignatureHeader({ webhookId, keyId, signedAt, signature });
 }
 
+export function joinSignatures(signatures: readonly string[]): string {
+  const joinedSignatures = signatures.join(" ");
+  const splitSignatures = splitVersionedHeader(joinedSignatures);
+  let parsedCount = 0;
+  for (const values of splitSignatures.values()) {
+    parsedCount += values.length;
+  }
+  if (parsedCount !== joinedSignatures.split(" ").length) {
+    throw new JoinSignaturesError("InvalidSignature");
+  }
+  return joinedSignatures;
+}
+
 /** Arguments for creating a {@link Verifier}. */
 export interface VerifierConfig {
   /**
@@ -716,7 +744,7 @@ export class Verifier {
    *
    * @throws {@link VerifyError} Any thrown error indicates that the signature could not be verified and the request should be immediately rejected with a 4xx error.
    */
-  async verify(args: VerifyArgs): Promise<VerifiedData> {
+  async verify(args: VerifyArgs): Promise<VerifiedSignatureData> {
     const now = secondsSinceUnixEpoch();
     return await this.verifyWithTime(args, now);
   }
@@ -728,7 +756,7 @@ export class Verifier {
    * @param args - The request data to verify.
    * @param now - The current time in seconds since Unix epoch.
    */
-  async verifyWithTime(args: VerifyArgs, now: number): Promise<VerifiedData> {
+  async verifyWithTime(args: VerifyArgs, now: number): Promise<VerifiedSignatureData> {
     if (now > this.publicVerifyingKeySetRefreshedAt + this.publicVerifyingKeySetTtlSeconds) {
       try {
         await this.refreshJwks(this.publicVerifyingKeySetRefreshId);
@@ -818,27 +846,55 @@ export function verifyWithTime(
   signatureTtlSeconds: number,
   publicVerifyingKeySet: PublicVerifyingKeySet,
   now: number,
-): VerifiedData {
+): VerifiedSignatureData {
   let parsedArgs: VerifyArgs;
   try {
     parsedArgs = VerifyArgsSchema.parse(args);
   } catch {
     throw new VerifyError("InvalidSignature");
   }
-  const { targetId, method, correctHooksSignature, requestBody } = parsedArgs;
 
-  let encodedSignatureComponents: string | undefined;
+  let signatures: string[] | undefined;
   try {
-    encodedSignatureComponents = splitVersionedHeader(correctHooksSignature).get(SIGNATURE_VERSION);
+    signatures = splitVersionedHeader(parsedArgs.correctHooksSignature).get(SIGNATURE_VERSION);
   } catch {
     throw new VerifyError("InvalidSignature");
   }
-  if (encodedSignatureComponents === undefined) {
+  if (signatures === undefined) {
     throw new VerifyError("InvalidSignature");
   }
+
+  let verifiedData: VerifiedSignatureData | undefined;
+  for (const encodedComponents of signatures) {
+    const current = verifySignature(
+      parsedArgs,
+      encodedComponents,
+      signatureTtlSeconds,
+      publicVerifyingKeySet,
+      now,
+    );
+    if (verifiedData !== undefined && verifiedData.webhookId !== current.webhookId) {
+      throw new VerifyError("InvalidSignature");
+    }
+    verifiedData = current;
+  }
+  if (verifiedData === undefined) {
+    throw new VerifyError("InvalidSignature");
+  }
+  return verifiedData;
+}
+
+function verifySignature(
+  args: VerifyArgs,
+  encodedComponents: string,
+  signatureTtlSeconds: number,
+  publicVerifyingKeySet: PublicVerifyingKeySet,
+  now: number,
+): VerifiedSignatureData {
+  const { targetId, method, requestBody } = args;
   let signatureComponents: SignatureHeaderComponents;
   try {
-    signatureComponents = decodeSignatureHeader(encodedSignatureComponents);
+    signatureComponents = decodeSignatureHeader(encodedComponents);
   } catch {
     throw new VerifyError("InvalidSignature");
   }
@@ -925,19 +981,30 @@ function constructSignatureMessage(components: SignatureMessageComponents): Buff
   return Buffer.concat([prefix, components.requestBody]);
 }
 
-function splitVersionedHeader(header: string): Map<string, string> {
-  const splitHeaders = new Map<string, string>();
-  for (const versionedValue of header.split(" ")) {
-    const [version, value] = versionedValue.split(",");
-    if (version === undefined || value === undefined) {
+function splitVersionedHeader(header: string): Map<string, string[]> {
+  const splitSignatures = new Map<string, string[]>();
+  for (const versionedSignature of header.split(" ")) {
+    const separatorIndex = versionedSignature.indexOf(",");
+    if (separatorIndex === -1) {
       continue;
     }
-    if (splitHeaders.has(version)) {
-      throw new VerifyError("InvalidSignature");
+    const version = versionedSignature.slice(0, separatorIndex);
+    const signature = versionedSignature.slice(separatorIndex + 1);
+    const existing = splitSignatures.get(version);
+    if (version === V1_SIGNATURE_VERSION || version === V2_SIGNATURE_VERSION) {
+      if (existing !== undefined) {
+        throw new JoinSignaturesError("DuplicateSignature");
+      }
+      splitSignatures.set(version, [signature]);
+    } else if (version === SIGNATURE_VERSION) {
+      if (existing === undefined) {
+        splitSignatures.set(version, [signature]);
+      } else {
+        existing.push(signature);
+      }
     }
-    splitHeaders.set(version, value);
   }
-  return splitHeaders;
+  return splitSignatures;
 }
 
 function encodeSignatureHeader(components: SignatureHeaderComponents): string {

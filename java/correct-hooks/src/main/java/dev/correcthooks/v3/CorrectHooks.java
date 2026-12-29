@@ -40,6 +40,10 @@ public final class CorrectHooks {
   /** The signature version produced by this version of the library. */
   public static final String SIGNATURE_VERSION = "v3";
 
+  private static final String V1_SIGNATURE_VERSION = "v1";
+  private static final String V2_SIGNATURE_VERSION =
+      dev.correcthooks.v2.CorrectHooks.SIGNATURE_VERSION;
+
   static final long DEFAULT_SIGNATURE_TTL_SECONDS = 300;
   static final long DEFAULT_PUBLIC_VERIFYING_KEY_SET_TTL_SECONDS = 300;
   static final int PUBLIC_VERIFYING_KEY_SET_FETCH_TIMEOUT_SECONDS = 5;
@@ -181,34 +185,68 @@ public final class CorrectHooks {
         new SignatureHeaderComponents(webhookId, keyId, signedAt, signature));
   }
 
+  public static String joinSignatures(List<String> signatures) throws JoinSignaturesException {
+    String joinedSignatures = String.join(" ", signatures);
+    Map<String, List<String>> splitSignatures = splitVersionedHeader(joinedSignatures);
+    int parsedCount = 0;
+    for (List<String> values : splitSignatures.values()) {
+      parsedCount += values.size();
+    }
+    if (parsedCount != joinedSignatures.split(" ", -1).length) {
+      throw new JoinSignaturesException(JoinSignaturesException.Kind.INVALID_SIGNATURE);
+    }
+    return joinedSignatures;
+  }
+
   /**
    * This function is only public for internal testing purposes and will be made private in a future
    * version of this library.
    */
-  public static VerifiedData verifyWithTime(
+  public static VerifiedSignatureData verifyWithTime(
       VerifyArgs args,
+      long signatureTtlSeconds,
+      PublicVerifyingKeySet publicVerifyingKeySet,
+      long now)
+      throws VerifyException {
+    List<String> signatures;
+    try {
+      signatures = splitVersionedHeader(args.correctHooksSignature).get(SIGNATURE_VERSION);
+    } catch (Exception e) {
+      throw new VerifyException(VerifyException.Kind.INVALID_SIGNATURE, e);
+    }
+    if (signatures == null) {
+      throw new VerifyException(VerifyException.Kind.INVALID_SIGNATURE);
+    }
+
+    VerifiedSignatureData verifiedData = null;
+    for (String encodedComponents : signatures) {
+      VerifiedSignatureData current =
+          verifySignature(args, encodedComponents, signatureTtlSeconds, publicVerifyingKeySet, now);
+      if (verifiedData != null && !verifiedData.webhookId.equals(current.webhookId)) {
+        throw new VerifyException(VerifyException.Kind.INVALID_SIGNATURE);
+      }
+      verifiedData = current;
+    }
+    if (verifiedData == null) {
+      throw new VerifyException(VerifyException.Kind.INVALID_SIGNATURE);
+    }
+    return verifiedData;
+  }
+
+  private static VerifiedSignatureData verifySignature(
+      VerifyArgs args,
+      String encodedComponents,
       long signatureTtlSeconds,
       PublicVerifyingKeySet publicVerifyingKeySet,
       long now)
       throws VerifyException {
     UUID targetId = args.targetId;
     String method = args.method;
-    String correctHooksSignature = args.correctHooksSignature;
     byte[] requestBody = args.requestBody;
 
-    String signatureComponentsEncoded;
-    try {
-      signatureComponentsEncoded =
-          splitVersionedHeader(correctHooksSignature).get(SIGNATURE_VERSION);
-    } catch (Exception e) {
-      throw new VerifyException(VerifyException.Kind.INVALID_SIGNATURE, e);
-    }
-    if (signatureComponentsEncoded == null) {
-      throw new VerifyException(VerifyException.Kind.INVALID_SIGNATURE);
-    }
     SignatureHeaderComponents signatureComponents;
     try {
-      signatureComponents = decodeSignatureHeader(signatureComponentsEncoded);
+      signatureComponents = decodeSignatureHeader(encodedComponents);
     } catch (Exception e) {
       throw new VerifyException(VerifyException.Kind.INVALID_SIGNATURE, e);
     }
@@ -252,7 +290,7 @@ public final class CorrectHooks {
       throw new VerifyException(VerifyException.Kind.INVALID_SIGNATURE);
     }
 
-    return new VerifiedData(signatureComponents.webhookId);
+    return new VerifiedSignatureData(signatureComponents.webhookId);
   }
 
   private static boolean verifyMessage(
@@ -339,21 +377,26 @@ public final class CorrectHooks {
     return signatureMessage;
   }
 
-  private static Map<String, String> splitVersionedHeader(String header) throws VerifyException {
-    Map<String, String> splitHeaders = new HashMap<>();
-    for (String versionedValue : header.split(" ")) {
-      String[] parts = versionedValue.split(",");
-      if (parts.length < 2) {
+  private static Map<String, List<String>> splitVersionedHeader(String header)
+      throws JoinSignaturesException {
+    Map<String, List<String>> splitSignatures = new HashMap<>();
+    for (String versionedSignature : header.split(" ", -1)) {
+      int separatorIndex = versionedSignature.indexOf(',');
+      if (separatorIndex == -1) {
         continue;
       }
-      String version = parts[0];
-      String value = parts[1];
-      if (splitHeaders.containsKey(version)) {
-        throw new VerifyException(VerifyException.Kind.INVALID_SIGNATURE);
+      String version = versionedSignature.substring(0, separatorIndex);
+      String signature = versionedSignature.substring(separatorIndex + 1);
+      if (version.equals(V1_SIGNATURE_VERSION) || version.equals(V2_SIGNATURE_VERSION)) {
+        if (splitSignatures.containsKey(version)) {
+          throw new JoinSignaturesException(JoinSignaturesException.Kind.DUPLICATE_SIGNATURE);
+        }
+        splitSignatures.put(version, new ArrayList<>(Arrays.asList(signature)));
+      } else if (version.equals(SIGNATURE_VERSION)) {
+        splitSignatures.computeIfAbsent(version, key -> new ArrayList<>()).add(signature);
       }
-      splitHeaders.put(version, value);
     }
-    return splitHeaders;
+    return splitSignatures;
   }
 
   private static String encodeSignatureHeader(SignatureHeaderComponents components) {
