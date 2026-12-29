@@ -1,5 +1,5 @@
-use correct_hooks::{
-  v3::{Algorithm,CreatePublicVerifyingKeySetError, SecretSigningKey, generate_secret_signing_key},
+use correct_hooks::v3::{
+  Algorithm, CreatePublicVerifyingKeySetError, SecretSigningKey, generate_secret_signing_key,
 };
 use test_runner::test_client_v3::CorrectHooksTestClient;
 

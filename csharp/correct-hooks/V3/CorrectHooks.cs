@@ -492,63 +492,63 @@ internal sealed class PublicVerifyingKey
     switch (jwk.Kty, jwk.Crv, jwk.Alg)
     {
       case ("OKP", "Ed25519", null):
-      {
-        byte[] x = Decode(jwk.X, Ed25519PublicKeyLength);
-        if (!Ed25519Math.ValidatePublicKeyPartial(x, 0))
         {
-          throw new ParsePublicVerifyingKeyException(ParsePublicVerifyingKeyErrorKind.InvalidKey);
+          byte[] x = Decode(jwk.X, Ed25519PublicKeyLength);
+          if (!Ed25519Math.ValidatePublicKeyPartial(x, 0))
+          {
+            throw new ParsePublicVerifyingKeyException(ParsePublicVerifyingKeyErrorKind.InvalidKey);
+          }
+          key = new VerifyingKeyMulti.Ed25519(new Ed25519PublicKeyParameters(x, 0));
+          break;
         }
-        key = new VerifyingKeyMulti.Ed25519(new Ed25519PublicKeyParameters(x, 0));
-        break;
-      }
       case ("AKP", null, "ML-DSA-44"):
         key = new VerifyingKeyMulti.MlDsa44(
           MLDsaPublicKeyParameters.FromEncoding(MLDsaParameters.ml_dsa_44, Decode(jwk.Public, MlDsa44PublicKeyLength)));
         break;
       case ("OKP", "Ed448", null):
-      {
-        byte[] x = Decode(jwk.X, Ed448PublicKeyLength);
-        if (!Ed448Math.ValidatePublicKeyPartial(x, 0))
         {
-          throw new ParsePublicVerifyingKeyException(ParsePublicVerifyingKeyErrorKind.InvalidKey);
+          byte[] x = Decode(jwk.X, Ed448PublicKeyLength);
+          if (!Ed448Math.ValidatePublicKeyPartial(x, 0))
+          {
+            throw new ParsePublicVerifyingKeyException(ParsePublicVerifyingKeyErrorKind.InvalidKey);
+          }
+          key = new VerifyingKeyMulti.Ed448(new Ed448PublicKeyParameters(x, 0));
+          break;
         }
-        key = new VerifyingKeyMulti.Ed448(new Ed448PublicKeyParameters(x, 0));
-        break;
-      }
       case ("EC", "P-384", null):
-      {
-        byte[] x = Decode(jwk.X, P384CoordinateLength);
-        byte[] y = Decode(jwk.Y, P384CoordinateLength);
-        byte[] sec1 = new byte[] { 0x04 }.Concat(x).Concat(y).ToArray();
-        X9ECParameters curve = CustomNamedCurves.GetByName("secp384r1");
-        try
         {
-          key = new VerifyingKeyMulti.Es384(
-            new ECPublicKeyParameters(curve.Curve.DecodePoint(sec1), new ECDomainParameters(curve)));
+          byte[] x = Decode(jwk.X, P384CoordinateLength);
+          byte[] y = Decode(jwk.Y, P384CoordinateLength);
+          byte[] sec1 = new byte[] { 0x04 }.Concat(x).Concat(y).ToArray();
+          X9ECParameters curve = CustomNamedCurves.GetByName("secp384r1");
+          try
+          {
+            key = new VerifyingKeyMulti.Es384(
+              new ECPublicKeyParameters(curve.Curve.DecodePoint(sec1), new ECDomainParameters(curve)));
+          }
+          catch (ArgumentException e)
+          {
+            throw new ParsePublicVerifyingKeyException(ParsePublicVerifyingKeyErrorKind.InvalidKey, e);
+          }
+          break;
         }
-        catch (ArgumentException e)
-        {
-          throw new ParsePublicVerifyingKeyException(ParsePublicVerifyingKeyErrorKind.InvalidKey, e);
-        }
-        break;
-      }
       case ("EC", "P-521", null):
-      {
-        byte[] x = Decode(jwk.X, P521CoordinateLength);
-        byte[] y = Decode(jwk.Y, P521CoordinateLength);
-        byte[] sec1 = new byte[] { 0x04 }.Concat(x).Concat(y).ToArray();
-        X9ECParameters curve = CustomNamedCurves.GetByName("secp521r1");
-        try
         {
-          key = new VerifyingKeyMulti.Es512(
-            new ECPublicKeyParameters(curve.Curve.DecodePoint(sec1), new ECDomainParameters(curve)));
+          byte[] x = Decode(jwk.X, P521CoordinateLength);
+          byte[] y = Decode(jwk.Y, P521CoordinateLength);
+          byte[] sec1 = new byte[] { 0x04 }.Concat(x).Concat(y).ToArray();
+          X9ECParameters curve = CustomNamedCurves.GetByName("secp521r1");
+          try
+          {
+            key = new VerifyingKeyMulti.Es512(
+              new ECPublicKeyParameters(curve.Curve.DecodePoint(sec1), new ECDomainParameters(curve)));
+          }
+          catch (ArgumentException e)
+          {
+            throw new ParsePublicVerifyingKeyException(ParsePublicVerifyingKeyErrorKind.InvalidKey, e);
+          }
+          break;
         }
-        catch (ArgumentException e)
-        {
-          throw new ParsePublicVerifyingKeyException(ParsePublicVerifyingKeyErrorKind.InvalidKey, e);
-        }
-        break;
-      }
       default:
         throw new ParsePublicVerifyingKeyException(ParsePublicVerifyingKeyErrorKind.InvalidKey);
     }

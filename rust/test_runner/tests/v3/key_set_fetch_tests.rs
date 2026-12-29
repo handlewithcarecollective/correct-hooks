@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
-use correct_hooks::{v3::{Algorithm,
-  SignArgs, VerifiedSignatureData, VerifyArgs, VerifyError, seconds_since_unix_epoch,
-}};
+use correct_hooks::v3::{
+  Algorithm, SignArgs, VerifiedSignatureData, VerifyArgs, VerifyError, seconds_since_unix_epoch,
+};
 use test_runner::test_client_v3::{CorrectHooksTestClient, decode_first_signature_header_test};
 use uuid::Uuid;
 

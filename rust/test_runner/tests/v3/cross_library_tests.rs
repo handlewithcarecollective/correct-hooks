@@ -1,7 +1,10 @@
-use correct_hooks::{v1, v2, v3::{VerifyError,Algorithm, 
-  SignArgs, VerifyArgs, create_public_verifying_key_set, generate_secret_signing_key,
-  join_signatures, sign, verify_with_time,
-}};
+use correct_hooks::{
+  v1, v2,
+  v3::{
+    Algorithm, SignArgs, VerifyArgs, VerifyError, create_public_verifying_key_set,
+    generate_secret_signing_key, join_signatures, sign, verify_with_time,
+  },
+};
 use test_runner::test_client_v3::{CorrectHooksTestClient, decode_first_signature_header_test};
 
 #[tokio::test]
@@ -754,8 +757,6 @@ async fn identical_joined_signatures_test() {
 
   assert_eq!(joined_signatures_a, joined_signatures_b);
 }
-
-
 
 // This test is potentially flaky because there is not a way to specify the signed_at timestamp for the signature
 // If the two signatures fall on separate second boundaries, the signatures will not match

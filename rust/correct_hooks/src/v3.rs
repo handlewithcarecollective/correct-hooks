@@ -242,7 +242,7 @@ impl SecretSigningKey {
       }
       _ => return Err(ParseSecretSigningKeyError::InvalidKey),
     };
-    
+
     Ok(SecretSigningKey { kid: jwk.kid, key })
   }
 
@@ -272,8 +272,7 @@ impl Serialize for SecretSigningKey {
 impl<'de> Deserialize<'de> for SecretSigningKey {
   fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
     let value = serde_json::Value::deserialize(deserializer)?;
-    SecretSigningKey::from_json(value)
-      .map_err(|err| serde::de::Error::custom(format!("{err:?}")))
+    SecretSigningKey::from_json(value).map_err(|err| serde::de::Error::custom(format!("{err:?}")))
   }
 }
 
@@ -340,8 +339,12 @@ impl PublicVerifyingKey {
 
   fn from_jwk(json: serde_json::Value) -> Result<PublicVerifyingKey, ParsePublicVerifyingKeyError> {
     let decode = |field: &Option<String>| -> Result<Vec<u8>, ParsePublicVerifyingKeyError> {
-      decode_base64(field.as_deref().ok_or(ParsePublicVerifyingKeyError::InvalidKey)?)
-        .map_err(|_| ParsePublicVerifyingKeyError::InvalidKey)
+      decode_base64(
+        field
+          .as_deref()
+          .ok_or(ParsePublicVerifyingKeyError::InvalidKey)?,
+      )
+      .map_err(|_| ParsePublicVerifyingKeyError::InvalidKey)
     };
 
     let jwk = serde_json::from_value::<PublicVerifyingJwk>(json)
@@ -362,10 +365,9 @@ impl PublicVerifyingKey {
         )
       }
       ("AKP", None, Some("ML-DSA-44")) => {
-        let encoded = ml_dsa::EncodedVerifyingKey::<ml_dsa::MlDsa44>::try_from(
-          decode(&jwk.public)?.as_slice(),
-        )
-        .map_err(|_| ParsePublicVerifyingKeyError::InvalidKey)?;
+        let encoded =
+          ml_dsa::EncodedVerifyingKey::<ml_dsa::MlDsa44>::try_from(decode(&jwk.public)?.as_slice())
+            .map_err(|_| ParsePublicVerifyingKeyError::InvalidKey)?;
         VerifyingKeyMulti::MlDsa44(ml_dsa::VerifyingKey::decode(&encoded))
       }
       ("OKP", Some("Ed448"), None) => {
@@ -433,7 +435,7 @@ impl PublicVerifyingKeySet {
       serde_json::from_value::<PublicVerifyingKeySetPartialParse>(json)
         .map_err(|_| ParsePublicVerifyingKeySetError::InvalidKeySet)?;
 
-    // Keys that have fields not in PublicVerifyingJwk or that are otherwise unsupported give 
+    // Keys that have fields not in PublicVerifyingJwk or that are otherwise unsupported give
     // an error and are excluded with flatten.
     let parsed_keys = partially_parsed_key_set
       .keys
@@ -483,7 +485,6 @@ pub enum ParsePublicVerifyingKeySetError {
 enum ParsePublicVerifyingKeyError {
   InvalidKey,
 }
-
 
 /// Errors that can be returned when parsing a [`SecretSigningKey`].
 #[non_exhaustive]
@@ -607,7 +608,7 @@ pub enum VerifyError {
 }
 
 /// Generate a new [`SecretSigningKey`].
-/// 
+///
 /// # Arguments
 /// * `algorithm` - The type of signing key to generate. Defaults to Ed25519 if `algorithm` is `None`.
 pub fn generate_secret_signing_key(algorithm: Option<Algorithm>) -> SecretSigningKey {
@@ -815,7 +816,9 @@ impl Verifier {
       public_verifying_key_set,
       public_verifying_key_set_refresh_lock,
       http_client: reqwest::Client::builder()
-        .timeout(Duration::from_secs(PUBLIC_VERIFYING_KEY_SET_FETCH_TIMEOUT_SECONDS))
+        .timeout(Duration::from_secs(
+          PUBLIC_VERIFYING_KEY_SET_FETCH_TIMEOUT_SECONDS,
+        ))
         .build()
         .unwrap(),
     }
@@ -1011,7 +1014,11 @@ fn verify_signature(
     request_body,
   });
 
-  let signature_is_valid = verify_message(verifying_key, &signature_message, &signature_components.signature);
+  let signature_is_valid = verify_message(
+    verifying_key,
+    &signature_message,
+    &signature_components.signature,
+  );
   if !signature_is_valid {
     return Err(VerifyError::InvalidSignature);
   }
@@ -1048,10 +1055,11 @@ fn construct_signature_message(components: SignatureMessageComponents) -> Vec<u8
   let signed_at_base64 = encode_base64_from_string(&components.signed_at.to_string());
   let target_id_base64 = encode_base64_from_string(&components.target_id.to_string());
   let method_base64 = encode_base64_from_string(components.method);
-  let mut signature_message =
-    format!("{webhook_id_base64}.{key_id_base64}.{signed_at_base64}.{target_id_base64}.{method_base64}.")
-      .bytes()
-      .collect::<Vec<_>>();
+  let mut signature_message = format!(
+    "{webhook_id_base64}.{key_id_base64}.{signed_at_base64}.{target_id_base64}.{method_base64}."
+  )
+  .bytes()
+  .collect::<Vec<_>>();
   signature_message.extend(components.request_body);
   signature_message
 }

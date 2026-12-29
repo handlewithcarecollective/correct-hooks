@@ -1,6 +1,6 @@
 use correct_hooks::v3::{
-  SecretSigningKey, SignArgs, SignError, SignatureHeaderComponents, VerifyArgs, VerifyError,
-  encode_signature_header, Algorithm, JoinSignaturesError
+  Algorithm, JoinSignaturesError, SecretSigningKey, SignArgs, SignError, SignatureHeaderComponents,
+  VerifyArgs, VerifyError, encode_signature_header,
 };
 use correct_hooks::{v1, v2};
 use test_runner::test_client_v3::{CorrectHooksTestClient, decode_first_signature_header_test};
@@ -750,7 +750,7 @@ async fn no_current_version_test() {
     .await
     .unwrap();
   let v4_invalid_signature_header = v3_signature_header.replace("v3,", "v4,");
-  
+
   let signature_header = format!("{v2_signature_header} {v4_invalid_signature_header}");
 
   let signature_components = decode_first_signature_header_test(&v3_signature_header);
@@ -769,12 +769,8 @@ async fn no_current_version_test() {
     )
     .await;
 
-  assert_eq!(
-    verify_result,
-    Err(VerifyError::InvalidSignature),
-  );
+  assert_eq!(verify_result, Err(VerifyError::InvalidSignature),);
 }
-
 
 #[tokio::test]
 #[async_backtrace::framed]
@@ -859,13 +855,16 @@ async fn join_invalid_signatures_test() {
 
   let signing_key = test_library.generate_secret_signing_key(None).await;
 
-  let signature_header = test_library.sign(SignArgs {
-    webhook_id,
-    target_id,
-    method,
-    request_body: &request_body,
-    secret_signing_key: &signing_key,
-  }).await.unwrap();
+  let signature_header = test_library
+    .sign(SignArgs {
+      webhook_id,
+      target_id,
+      method,
+      request_body: &request_body,
+      secret_signing_key: &signing_key,
+    })
+    .await
+    .unwrap();
 
   let no_signatures_result = test_library.join_signatures(&[]).await;
 

@@ -1,4 +1,4 @@
-use correct_hooks::{v3::{SIGNATURE_VERSION, SignArgs, VerifyArgs, Algorithm}};
+use correct_hooks::v3::{Algorithm, SIGNATURE_VERSION, SignArgs, VerifyArgs};
 use test_runner::test_client_v3::{CorrectHooksTestClient, decode_first_signature_header_test};
 
 #[tokio::test]
@@ -62,7 +62,9 @@ async fn sign_verify_mldsa_test() {
   let test_server_port: u16 = std::env::var("TEST_SERVER_PORT").unwrap().parse().unwrap();
   let test_library = CorrectHooksTestClient::new(test_server_port);
 
-  let signing_key = test_library.generate_secret_signing_key(Some(Algorithm::MlDsa44)).await;
+  let signing_key = test_library
+    .generate_secret_signing_key(Some(Algorithm::MlDsa44))
+    .await;
   let public_key_set = test_library
     .create_public_verifying_key_set(std::slice::from_ref(&signing_key))
     .await

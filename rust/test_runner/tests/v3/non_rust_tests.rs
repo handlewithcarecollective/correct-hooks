@@ -1,6 +1,4 @@
-use correct_hooks::{
-  v3::{Algorithm, SignArgs, generate_secret_signing_key},
-};
+use correct_hooks::v3::{Algorithm, SignArgs, generate_secret_signing_key};
 use test_runner::test_client_v3::CorrectHooksTestClient;
 
 async fn create_public_verifying_key_set(algorithm: Algorithm) {

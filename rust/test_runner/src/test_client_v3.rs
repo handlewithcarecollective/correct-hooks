@@ -1,13 +1,20 @@
 use std::time::Duration;
 
-use correct_hooks::{Algorithm, v3::{
-  CreatePublicVerifyingKeySetError, JoinSignaturesError, PublicVerifyingKeySet, SIGNATURE_VERSION, SecretSigningKey,
-  SignArgs, SignError, SignatureHeaderComponents, VerifiedSignatureData, VerifierConfig, VerifyArgs,
-  VerifyError, decode_signature_header, encode_base64, split_versioned_header,
-}};
+use correct_hooks::{
+  Algorithm,
+  v3::{
+    CreatePublicVerifyingKeySetError, JoinSignaturesError, PublicVerifyingKeySet,
+    SIGNATURE_VERSION, SecretSigningKey, SignArgs, SignError, SignatureHeaderComponents,
+    VerifiedSignatureData, VerifierConfig, VerifyArgs, VerifyError, decode_signature_header,
+    encode_base64, split_versioned_header,
+  },
+};
 use reqwest::Client;
 use test_server::v3::{
-  ApiResponse, CreatePublicVerifyingKeySetRequest, GenerateSecretSigningKeyRequest, GetPublicVerifyingKeySetFetchCountResponse, JoinSignaturesRequest, RegisterPublicVerifyingKeySetRequest, SignRequest, VerifyWithTimeRequest, VerifyWithTimeWithVerifierRequest,
+  ApiResponse, CreatePublicVerifyingKeySetRequest, GenerateSecretSigningKeyRequest,
+  GetPublicVerifyingKeySetFetchCountResponse, JoinSignaturesRequest,
+  RegisterPublicVerifyingKeySetRequest, SignRequest, VerifyWithTimeRequest,
+  VerifyWithTimeWithVerifierRequest,
 };
 use uuid::Uuid;
 
@@ -39,16 +46,17 @@ impl CorrectHooksTestClient {
   }
 
   #[async_backtrace::framed]
-  pub async fn generate_secret_signing_key(&self, algorithm: Option<Algorithm>) -> SecretSigningKey {
+  pub async fn generate_secret_signing_key(
+    &self,
+    algorithm: Option<Algorithm>,
+  ) -> SecretSigningKey {
     self
       .http_client
       .post(format!(
         "http://localhost:{}/generate_secret_signing_key",
         self.test_server_port
       ))
-      .json(&GenerateSecretSigningKeyRequest {
-        algorithm
-      })
+      .json(&GenerateSecretSigningKeyRequest { algorithm })
       .timeout(Duration::from_secs(2))
       .send()
       .await
@@ -119,7 +127,10 @@ impl CorrectHooksTestClient {
   }
 
   #[async_backtrace::framed]
-  pub async fn join_signatures(&self, signatures: &[String]) -> Result<String, JoinSignaturesError> {
+  pub async fn join_signatures(
+    &self,
+    signatures: &[String],
+  ) -> Result<String, JoinSignaturesError> {
     let response: ApiResponse<String> = self
       .http_client
       .post(format!(
@@ -332,7 +343,9 @@ fn convert_verifying_error(error: &str) -> VerifyError {
   }
 }
 
-pub fn decode_first_signature_header_test(correct_hooks_signature: &str) -> SignatureHeaderComponents {
+pub fn decode_first_signature_header_test(
+  correct_hooks_signature: &str,
+) -> SignatureHeaderComponents {
   let signature_header_encoded = split_versioned_header(correct_hooks_signature)
     .unwrap()
     .remove(SIGNATURE_VERSION)
