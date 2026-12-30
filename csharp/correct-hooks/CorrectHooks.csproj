@@ -4,7 +4,7 @@
     <AssemblyName>CorrectHooks</AssemblyName>
     <RootNamespace>CorrectHooks</RootNamespace>
     <PackageId>CorrectHooks</PackageId>
-    <Version>0.3.0</Version>
+    <Version>0.4.0</Version>
     <Authors>Phillip Diffley</Authors>
     <Description>Asymmetric signing, verification, and key management for webhooks</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>

@@ -2,6 +2,7 @@ import {
   Verifier,
   createPublicVerifyingKeySet,
   generateSecretSigningKey,
+  joinSignatures,
   sign,
   type PublicVerifyingKeySet,
   type SecretSigningKey,
@@ -48,6 +49,35 @@ function signRequest(
   //=============================
 
   return correctHooksSignature;
+}
+
+function signRequestMultiple(targetId: string, method: string, requestBody: Uint8Array): string {
+  const webhookId = randomUUID();
+
+  //=============================
+  const ed25519SecretSigningKey = generateSecretSigningKey();
+  const mldsaSecretSigningKey = generateSecretSigningKey("MlDsa44");
+
+  const ed25519Signature = sign({
+    webhookId,
+    targetId,
+    method,
+    requestBody,
+    secretSigningKey: ed25519SecretSigningKey,
+  });
+
+  const mldsaSignature = sign({
+    webhookId,
+    targetId,
+    method,
+    requestBody,
+    secretSigningKey: mldsaSecretSigningKey,
+  });
+
+  const multiAlgorithmSignature = joinSignatures([ed25519Signature, mldsaSignature]);
+  //=============================
+
+  return multiAlgorithmSignature;
 }
 
 function createVerifier(): Verifier {
@@ -100,6 +130,7 @@ async function example(): Promise<StatusCode> {
   const requestBody = new TextEncoder().encode("a payload");
 
   const correctHooksSignature = signRequest(secretSigningKey, targetId, method, requestBody);
+  signRequestMultiple(targetId, method, requestBody);
 
   const verifier = createVerifier();
   const status = await verifyRequest(

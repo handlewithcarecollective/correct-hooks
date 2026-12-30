@@ -77,7 +77,7 @@ const publicVerifyingKeySetJson = JSON.stringify(publicVerifyingKeySet);
 #### Sign a request
 
 Sign the request data and set the header `correct-hooks-signature` to
-the returned value. See [SignArgs](https://github.com/handlewithcarecollective/correct-hooks/blob/accffd39544b64392a8d7edcb5b42ea03fd2e2d5/typescript/correct-hooks/src/index.ts#L76) for argument details.
+the returned value. See [SignArgs](https://github.com/handlewithcarecollective/correct-hooks/blob/fbd44601028f7609965de504b8a9af99d64d2365/typescript/correct-hooks/src/v3.ts#L471) for argument details.
 ```typescript
 import { sign } from "@handlewithcare/correct-hooks";
 
@@ -90,12 +90,40 @@ const correctHooksSignature = sign({
 });
 ```
 
+#### Sign with alternate and multiple algorithms
+
+Correct Hooks defaults to using Ed25519 signatures but also supports ML-DSA for PQC compatibility. Webhook producers can change the algorithm used to sign their signatures at any time in a matter of minutes without any action required by webhook consumers by creating a new signing key with the desired algorithm and rotating out the old signing key (see [key rotation](#key-rotation) below). You can also sign signatures with multiple algorithms for redundancy. All signatures must be valid and consistent with each other, and all signing keys must be in your public verifying keyset for the request to verify successfully.
+```typescript
+import { generateSecretSigningKey, joinSignatures, sign } from "@handlewithcare/correct-hooks";
+
+const ed25519SecretSigningKey = generateSecretSigningKey();
+const mldsaSecretSigningKey = generateSecretSigningKey("MlDsa44");
+
+const ed25519Signature = sign({
+  webhookId,
+  targetId,
+  method,
+  requestBody,
+  secretSigningKey: ed25519SecretSigningKey,
+});
+
+const mldsaSignature = sign({
+  webhookId,
+  targetId,
+  method,
+  requestBody,
+  secretSigningKey: mldsaSecretSigningKey,
+});
+
+const multiAlgorithmSignature = joinSignatures([ed25519Signature, mldsaSignature]);
+```
+
 ### Webhook Consumers
 
 #### Create a verifier
 Create a Verifier with the webhook producer's public verifying key set url. You should create a Verifier once when your backend instance starts and reuse it for all requests to that instance.
 
-See [VerifyConfig](https://github.com/handlewithcarecollective/correct-hooks/blob/accffd39544b64392a8d7edcb5b42ea03fd2e2d5/typescript/correct-hooks/src/index.ts#L316) for argument details.
+See [VerifierConfig](https://github.com/handlewithcarecollective/correct-hooks/blob/fbd44601028f7609965de504b8a9af99d64d2365/typescript/correct-hooks/src/v3.ts#L687) for argument details.
 
 ```typescript
 import { Verifier } from "@handlewithcare/correct-hooks";
@@ -108,7 +136,7 @@ const verifier = new Verifier({
 #### Verify a request
 Verify a request with the Verifier. Any error indicates that the signature is invalid and that the request should be immediately rejected. When verification is successful, `verify` returns the verified webhook id for the webhook.
 
-See [VerifyArgs](https://github.com/handlewithcarecollective/correct-hooks/blob/accffd39544b64392a8d7edcb5b42ea03fd2e2d5/typescript/correct-hooks/src/index.ts#L128) for argument details.
+See [VerifyArgs](https://github.com/handlewithcarecollective/correct-hooks/blob/fbd44601028f7609965de504b8a9af99d64d2365/typescript/correct-hooks/src/v3.ts#L527) for argument details.
 ```typescript
 let verifiedData;
 try {
@@ -143,7 +171,7 @@ The secret signing key should be treated as an opaque blob, and you should never
 from correct_hooks import generate_secret_signing_key
 
 secret_signing_key = generate_secret_signing_key()
-secret_signing_key_json = secret_signing_key.model_dump_json()
+secret_signing_key_json = secret_signing_key.to_json()
 ```
 
 #### Public key generation
@@ -157,13 +185,13 @@ want to put this endpoint behind a CDN.
 from correct_hooks import create_public_verifying_key_set
 
 public_verifying_key_set = create_public_verifying_key_set([secret_signing_key])
-public_verifying_key_set_json = public_verifying_key_set.model_dump_json()
+public_verifying_key_set_json = public_verifying_key_set.to_json()
 ```
 
 #### Sign a request
 
 Sign the request data and set the header `correct-hooks-signature` to
-the returned value. See [SignArgs](https://github.com/handlewithcarecollective/correct-hooks/blob/accffd39544b64392a8d7edcb5b42ea03fd2e2d5/python/correct_hooks/src/correct_hooks/__init__.py#L82) for argument details.
+the returned value. See [SignArgs](https://github.com/handlewithcarecollective/correct-hooks/blob/fbd44601028f7609965de504b8a9af99d64d2365/python/correct_hooks/src/correct_hooks/v3.py#L436) for argument details.
 ```python
 from correct_hooks import (sign, SignArgs)
 
@@ -178,15 +206,48 @@ correct_hooks_signature = sign(
 )
 ```
 
+#### Sign with alternate and multiple algorithms
+
+Correct Hooks defaults to using Ed25519 signatures but also supports ML-DSA for PQC compatibility. Webhook producers can change the algorithm used to sign their signatures at any time in a matter of minutes without any action required by webhook consumers by creating a new signing key with the desired algorithm and rotating out the old signing key (see [key rotation](#key-rotation) below). You can also sign signatures with multiple algorithms for redundancy. All signatures must be valid and consistent with each other, and all signing keys must be in your public verifying keyset for the request to verify successfully.
+```python
+from correct_hooks import (Algorithm, SignArgs, generate_secret_signing_key, join_signatures, sign)
+
+ed25519_secret_signing_key = generate_secret_signing_key()
+mldsa_secret_signing_key = generate_secret_signing_key(Algorithm.ML_DSA_44)
+
+ed25519_signature = sign(
+  SignArgs(
+    webhook_id=webhook_id,
+    target_id=target_id,
+    method=method,
+    request_body=request_body,
+    secret_signing_key=ed25519_secret_signing_key,
+  )
+)
+
+mldsa_signature = sign(
+  SignArgs(
+    webhook_id=webhook_id,
+    target_id=target_id,
+    method=method,
+    request_body=request_body,
+    secret_signing_key=mldsa_secret_signing_key,
+  )
+)
+
+multi_algorithm_signature = join_signatures([ed25519_signature, mldsa_signature])
+```
+
 ### Webhook Consumers
 
 #### Create a verifier
 Create a Verifier with the webhook producer's public verifying key set url. You should create a Verifier once when your backend instance starts and reuse it for all requests to that instance.
 
-See [VerifyConfig](https://github.com/handlewithcarecollective/correct-hooks/blob/accffd39544b64392a8d7edcb5b42ea03fd2e2d5/python/correct_hooks/src/correct_hooks/__init__.py#L285) for argument details.
+See [VerifierConfig](https://github.com/handlewithcarecollective/correct-hooks/blob/fbd44601028f7609965de504b8a9af99d64d2365/python/correct_hooks/src/correct_hooks/v3.py#L621) for argument details.
 
 ```python
 from correct_hooks import (Verifier, VerifierConfig)
+from pydantic import AnyUrl
 
 verifier = Verifier(
   VerifierConfig(
@@ -198,7 +259,7 @@ verifier = Verifier(
 #### Verify a request
 Verify a request with the Verifier. Any error indicates that the signature is invalid and that the request should be immediately rejected. When verification is successful, `verify` returns the verified webhook id for the webhook.
 
-See [VerifyArgs](https://github.com/handlewithcarecollective/correct-hooks/blob/accffd39544b64392a8d7edcb5b42ea03fd2e2d5/python/correct_hooks/src/correct_hooks/__init__.py#L130) for argument details.
+See [VerifyArgs](https://github.com/handlewithcarecollective/correct-hooks/blob/fbd44601028f7609965de504b8a9af99d64d2365/python/correct_hooks/src/correct_hooks/v3.py#L465) for argument details.
 ```python
 from correct_hooks import VerifyArgs
 
@@ -234,7 +295,7 @@ To sign requests, you first need to generate a secret signing key. The key seria
 ```rust
 use correct_hooks::generate_secret_signing_key;
 
-let secret_signing_key = generate_secret_signing_key();
+let secret_signing_key = generate_secret_signing_key(None);
 let secret_signing_key_json = serde_json::to_string(&secret_signing_key).unwrap();
 ```
 
@@ -255,7 +316,7 @@ let public_verifying_key_set_json = serde_json::to_string(&public_verifying_key_
 #### Sign a request
 
 Sign the request data and set the header `correct-hooks-signature` to
-the returned value. See [SignArgs](https://github.com/handlewithcarecollective/correct-hooks/blob/accffd39544b64392a8d7edcb5b42ea03fd2e2d5/rust/correct_hooks/src/lib.rs#L65) for argument details.
+the returned value. See [SignArgs](https://github.com/handlewithcarecollective/correct-hooks/blob/fbd44601028f7609965de504b8a9af99d64d2365/rust/correct_hooks/src/v3.rs#L528) for argument details.
 ```rust
 use correct_hooks::{SignArgs, sign};
 
@@ -269,12 +330,42 @@ let correct_hooks_signature = sign(SignArgs {
 .unwrap();
 ```
 
+#### Sign with alternate and multiple algorithms
+
+Correct Hooks defaults to using Ed25519 signatures but also supports ML-DSA for PQC compatibility. Webhook producers can change the algorithm used to sign their signatures at any time in a matter of minutes without any action required by webhook consumers by creating a new signing key with the desired algorithm and rotating out the old signing key (see [key rotation](#key-rotation) below). You can also sign signatures with multiple algorithms for redundancy. All signatures must be valid and consistent with each other, and all signing keys must be in your public verifying keyset for the request to verify successfully.
+```rust
+use correct_hooks::{Algorithm, SignArgs, generate_secret_signing_key, join_signatures, sign};
+
+let ed25519_secret_signing_key = generate_secret_signing_key(None);
+let mldsa_secret_signing_key = generate_secret_signing_key(Some(Algorithm::MlDsa44));
+
+let ed25519_signature = sign(SignArgs {
+  webhook_id,
+  target_id,
+  method,
+  request_body,
+  secret_signing_key: &ed25519_secret_signing_key,
+})
+.unwrap();
+
+let mldsa_signature = sign(SignArgs {
+  webhook_id,
+  target_id,
+  method,
+  request_body,
+  secret_signing_key: &mldsa_secret_signing_key,
+})
+.unwrap();
+
+let multi_algorithm_signature = join_signatures(&[ed25519_signature, mldsa_signature]).unwrap();
+```
+
 ### Webhook Consumers
 
 #### Create a verifier
 Create a Verifier with the webhook producer's public verifying key set url. You should create a Verifier once when your backend instance starts and reuse it for all requests to that instance.
 
-See [VerifyConfig](https://github.com/handlewithcarecollective/correct-hooks/blob/accffd39544b64392a8d7edcb5b42ea03fd2e2d5/rust/correct_hooks/src/lib.rs#L276) for argument details.
+See [VerifierConfig](https://github.com/handlewithcarecollective/correct-hooks/blob/fbd44601028f7609965de504b8a9af99d64d2365/rust/correct_hooks/src/v3.rs#L752) for argument details.
 
 ```rust
 use correct_hooks::{Verifier, VerifierConfig};
@@ -289,7 +380,7 @@ let verifier = Verifier::new(VerifierConfig {
 #### Verify a request
 Verify a request with the Verifier. Any error indicates that the signature is invalid and that the request should be immediately rejected. When verification is successful, `verify` returns the verified webhook id for the webhook.
 
-See [VerifyArgs](https://github.com/handlewithcarecollective/correct-hooks/blob/accffd39544b64392a8d7edcb5b42ea03fd2e2d5/rust/correct_hooks/src/lib.rs#L111) for argument details.
+See [VerifyArgs](https://github.com/handlewithcarecollective/correct-hooks/blob/fbd44601028f7609965de504b8a9af99d64d2365/rust/correct_hooks/src/v3.rs#L566) for argument details.
 ```rust
 use correct_hooks::VerifyArgs;
 
@@ -328,7 +419,7 @@ When you rotate your key, your webhook consumer's Verifiers will automatically r
 
 [Back to top](#correct-hooks)
 
-Correct Hooks is designed so that it can be used in parallel with other webhook authentication approaches, allowing you to migrate your existing webhook system to Correct Hooks without downtime. To start migrating to Correct Hooks, all you have to do is add the Correct Hooks headers to your webhook requests.
+Correct Hooks is designed so that it can be used in parallel with other webhook authentication approaches, allowing you to migrate your existing webhook system to Correct Hooks without downtime. To start migrating to Correct Hooks, all you have to do is add the Correct Hooks header to your webhook requests.
 
 
 ## Upgrades
@@ -341,7 +432,7 @@ Correct Hooks libraries use semantic versioning and may have breaking changes on
 A Correct Hooks library also has a signature version, generally stored in the `SIGNATURE_VERSION` constant. An update with breaking changes 
 will not necessarily change a library's signature version, but changing the signature version will constitute a breaking change.
 
-Correct Hooks libraries sign signatures with their `SIGNATURE_VERSION` by default but will have functions to sign a signatures with earlier versions. When performing a Correct Hooks update that has breaking changes, signers should check if the signature version has changed (see [changelogs](CHANGELOG.md)). If it has, you can create signatures with both the new signature version and the old signature version and add them to the Correct Hooks headers separated by a space. Correct Hooks libraries will also have functions to verify signatures with versions less than or equal to their signature version. This allows webhook consumers to update their version of Correct Hooks whenever they want, and allows webhook producers to upgrade Correct Hooks without downtime, supporting multiple signature versions until they choose to deprecate and remove support for older versions.
+Correct Hooks libraries sign signatures with their `SIGNATURE_VERSION` by default but provide functions to sign signatures with earlier versions. When performing a Correct Hooks update that has breaking changes, signers should check if the signature version has changed (see [changelogs](CHANGELOG.md)). If it has, you can create signatures with both the new signature version and the old signature version and join them into one header with the `join_signatures` function. Correct Hooks libraries also have functions to verify signatures with versions less than or equal to their signature version. This allows webhook consumers to update their version of Correct Hooks whenever they want, and allows webhook producers to upgrade Correct Hooks without downtime, supporting multiple signature versions until they choose to deprecate and remove support for older versions.
 
 ## Other concerns
 
@@ -359,6 +450,8 @@ No. I don't know how this idea got started, but I see it cited a lot. Correct ho
 Nope. Evaluations of signing methods often fall into a performance optimization trap, evaluating how fast two algorithms are compared to each other instead of whether the difference matters.
 
 While symmetric HMAC signatures are in fact extremely fast to sign and verify, the modern ed25519 algorithm Correct Hooks uses for its signatures is also very fast. Profiling on my laptop, signing a 5 KiB payload with ed25519 in Rust takes 27μs. That is a rate of 37,000 signatures per second on a single cpu thread. Typescript came in at (a mere) 28,000 signatures per second. This has no meaningful impact on the performance of a webhook system.
+
+Accelerated requirements for PQC support complicate this picture somewhat as the existing standard PQC signing algorithms are slower than the gold standard classical algorithms, and improved PQC algorithms are not quite ready for production. However, the cost of signing with PQC algorithms is still insignificant compared to the overall cost of delivering webhooks.
 
 ### What other considerations do I need to keep in mind when building a webook system?
 Correct Hooks makes webhook signing, verification, and key management easy, but there are additional security and quality of service considerations to take into account when building a webhook system. These include but are not limited to enforcing https, protecting against SSRF attacks, implementing reliable retries, and dead letter management. The [Standard Webhooks](https://github.com/standard-webhooks/standard-webhooks/blob/main/spec/standard-webhooks.md#operational-considerations) spec has good recommendations to consider when building a webhook system.

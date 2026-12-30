@@ -3,8 +3,8 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
-using CorrectHooks.V2;
-using static CorrectHooks.V2.CorrectHooks;
+using CorrectHooks.V3;
+using static CorrectHooks.V3.CorrectHooks;
 
 internal static class Program
 {
@@ -60,6 +60,43 @@ internal static class Program
     return correctHooksSignature;
   }
 
+  private static string SignRequestMultiple(
+    Guid targetId,
+    string method,
+    byte[] requestBody)
+  {
+    Guid webhookId = Guid.NewGuid();
+
+    //=============================
+    SecretSigningKey ed25519SecretSigningKey = GenerateSecretSigningKey();
+    SecretSigningKey mldsaSecretSigningKey = GenerateSecretSigningKey(Algorithm.MlDsa44);
+
+    string ed25519Signature = Sign(
+      new SignArgs
+      {
+        WebhookId = webhookId,
+        TargetId = targetId,
+        Method = method,
+        RequestBody = requestBody,
+        SecretSigningKey = ed25519SecretSigningKey,
+      });
+
+    string mldsaSignature = Sign(
+      new SignArgs
+      {
+        WebhookId = webhookId,
+        TargetId = targetId,
+        Method = method,
+        RequestBody = requestBody,
+        SecretSigningKey = mldsaSecretSigningKey,
+      });
+
+    string multiAlgorithmSignature = JoinSignatures(new[] { ed25519Signature, mldsaSignature });
+    //=============================
+
+    return multiAlgorithmSignature;
+  }
+
   private static Verifier CreateVerifier()
   {
     var publicVerifyingKeySetUrl = new Uri("https://webhookproducersdomain.com/known/path/to/key/set");
@@ -83,7 +120,7 @@ internal static class Program
     byte[] requestBody)
   {
     //=============================
-    VerifiedData verifiedData;
+    VerifiedSignatureData verifiedData;
     try
     {
       verifiedData = await verifier.VerifyAsync(
@@ -117,6 +154,7 @@ internal static class Program
     byte[] requestBody = Encoding.UTF8.GetBytes("a payload");
 
     string correctHooksSignature = SignRequest(secretSigningKey, targetId, method, requestBody);
+    _ = SignRequestMultiple(targetId, method, requestBody);
 
     Verifier verifier = CreateVerifier();
     HttpStatusCode status = await VerifyRequest(verifier, targetId, method, correctHooksSignature, requestBody);

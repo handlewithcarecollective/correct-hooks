@@ -172,6 +172,9 @@ class SecretSigningKey:
 
     return jwk.model_dump(mode="json", exclude_none=True)
 
+  def to_json(self) -> str:
+    return json.dumps(self._to_json())
+
   @staticmethod
   def _from_json(value: Any) -> SecretSigningKey:
     try:
@@ -219,6 +222,14 @@ class SecretSigningKey:
       raise InvalidKey() from e
 
     return SecretSigningKey(kid=jwk.kid, key=key)
+
+  @staticmethod
+  def from_json(value: str) -> SecretSigningKey:
+    try:
+      parsed_value = json.loads(value)
+    except ValueError as e:
+      raise InvalidJson() from e
+    return SecretSigningKey._from_json(parsed_value)
 
   def _public_verifying_key(self) -> _PublicVerifyingKey:
     return _PublicVerifyingKey(kid=self._kid, key=self._key.public_key())
@@ -350,6 +361,9 @@ class PublicVerifyingKeySet:
     jwks = _PublicVerifyingJwks(keys=[key.to_jwk() for key in self._keys])
     return jwks.model_dump(mode="json", exclude_none=True)
 
+  def to_json(self) -> str:
+    return json.dumps(self._to_json())
+
   @staticmethod
   def _from_json(value: Any) -> PublicVerifyingKeySet:
     try:
@@ -376,6 +390,14 @@ class PublicVerifyingKeySet:
       key_ids.add(key.kid)
 
     return PublicVerifyingKeySet(keys=parsed_keys)
+
+  @staticmethod
+  def from_json(value: str) -> PublicVerifyingKeySet:
+    try:
+      parsed_value = json.loads(value)
+    except ValueError as e:
+      raise InvalidKeySet() from e
+    return PublicVerifyingKeySet._from_json(parsed_value)
 
   @classmethod
   def __get_pydantic_core_schema__(

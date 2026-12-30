@@ -3,6 +3,7 @@ import uuid
 from http import HTTPStatus
 
 from correct_hooks import (
+  Algorithm,
   PublicVerifyingKeySet,
   SecretSigningKey,
   SignArgs,
@@ -11,6 +12,7 @@ from correct_hooks import (
   VerifyArgs,
   create_public_verifying_key_set,
   generate_secret_signing_key,
+  join_signatures,
   sign,
 )
 from pydantic import AnyUrl
@@ -19,7 +21,7 @@ from pydantic import AnyUrl
 def create_secret_signing_key() -> SecretSigningKey:
   # =============================
   secret_signing_key = generate_secret_signing_key()
-  secret_signing_key_json = secret_signing_key.model_dump_json()
+  secret_signing_key_json = secret_signing_key.to_json()
   # =============================
 
   _ = secret_signing_key_json
@@ -30,7 +32,7 @@ def create_secret_signing_key() -> SecretSigningKey:
 def create_key_set(secret_signing_key: SecretSigningKey) -> PublicVerifyingKeySet:
   # =============================
   public_verifying_key_set = create_public_verifying_key_set([secret_signing_key])
-  public_verifying_key_set_json = public_verifying_key_set.model_dump_json()
+  public_verifying_key_set_json = public_verifying_key_set.to_json()
   # =============================
 
   _ = public_verifying_key_set_json
@@ -59,6 +61,43 @@ def sign_request(
   # =============================
 
   return correct_hooks_signature
+
+
+def sign_request_multiple(
+  target_id: uuid.UUID,
+  method: str,
+  request_body: bytes,
+) -> str:
+  webhook_id = uuid.uuid4()
+
+  # =============================
+  ed25519_secret_signing_key = generate_secret_signing_key()
+  mldsa_secret_signing_key = generate_secret_signing_key(Algorithm.ML_DSA_44)
+
+  ed25519_signature = sign(
+    SignArgs(
+      webhook_id=webhook_id,
+      target_id=target_id,
+      method=method,
+      request_body=request_body,
+      secret_signing_key=ed25519_secret_signing_key,
+    )
+  )
+
+  mldsa_signature = sign(
+    SignArgs(
+      webhook_id=webhook_id,
+      target_id=target_id,
+      method=method,
+      request_body=request_body,
+      secret_signing_key=mldsa_secret_signing_key,
+    )
+  )
+
+  multi_algorithm_signature = join_signatures([ed25519_signature, mldsa_signature])
+  # =============================
+
+  return multi_algorithm_signature
 
 
 def create_verifier() -> Verifier:
@@ -116,6 +155,7 @@ async def example() -> HTTPStatus:
   correct_hooks_signature = sign_request(
     secret_signing_key, target_id, method, request_body
   )
+  _ = sign_request_multiple(target_id, method, request_body)
 
   verifier = create_verifier()
   status = await verify_request(

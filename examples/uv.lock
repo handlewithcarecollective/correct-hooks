@@ -67,16 +67,19 @@ wheels = [
 
 [[package]]
 name = "correct-hooks"
-version = "0.3.0"
-source = { registry = "https://pypi.org/simple" }
+version = "0.4.0"
+source = { directory = "../python/correct_hooks" }
 dependencies = [
     { name = "cryptography" },
     { name = "httpx" },
     { name = "pydantic" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/08/a9/33d483dc1aa653a00b525f5b8f7c11e580cd58ea3640fba6a6772ae31739/correct_hooks-0.3.0.tar.gz", hash = "sha256:3378d5c764ebcf168fa28167ecc92e222bc8144cb3ed37a7abc1594bf10b52ce", size = 7385, upload-time = "2026-11-24T22:24:35.186Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/94/d2/ef3aaf30ea129e49f7b27169805d874416d2f971ebb388f96dd282770f0b/correct_hooks-0.3.0-py3-none-any.whl", hash = "sha256:57befe65ccf805b14f7d8e550651cd06774000a8e97a8748aa1bc489e454e5b4", size = 12615, upload-time = "2026-11-24T22:24:34.313Z" },
+
+[package.metadata]
+requires-dist = [
+    { name = "cryptography", specifier = ">=50.0.2" },
+    { name = "httpx", specifier = ">=0.28.1" },
+    { name = "pydantic", specifier = ">=2.13.5" },
 ]
 
 [[package]]
@@ -144,7 +147,7 @@ dependencies = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "correct-hooks", specifier = "==0.3.0" }]
+requires-dist = [{ name = "correct-hooks", directory = "../python/correct_hooks" }]
 
 [[package]]
 name = "h11"
